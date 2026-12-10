@@ -9,5 +9,11 @@
 	\draw[bm belt=bmc2] (0,0) -- (3,0);
 	\pic at (1.5,0.5) {bm splitter={right, out=left, trim=red}};
 	\pic at (3.5,0) {bm mark=ok};
+	% the entities of a production layout, as the manual shows them
+	\pic at (2.5,-0.5) {bm inserter={down, item=red, long}};
+	\pic at (4,-1) {bm pole=substation};
+	\pic at (5,-1) {bm pole=medium};
+	\path[bm machine] (5.5,0) rectangle (8.5,-3);
+	\path[bm beacon] (9,0) rectangle (12,-3);
 \end{tikzpicture}
 \end{document}

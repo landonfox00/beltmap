@@ -42,6 +42,42 @@
 \def\BeltmapIconImage#1#2#3{\raisebox{-0.22\height}{\includegraphics[viewport=#1, clip, width=#2]{#3}}}
 \def\BeltmapIconMissing#1#2{\tikz[baseline=-0.6ex]\node[bm icon missing, minimum width=#1, minimum height=#1]{#2};}
 \ExplSyntaxOn
+% Production layouts.  \BeltmapInk{color}{text}: the text in black on a light color, in white
+% on a dark one.  The legend: \BeltmapLegendItem{color}{text or icon}{mark}{name} shows an
+% item's plate and name, \BeltmapLegendModule{color}{name} a module's square and name, and
+% \BeltmapLegendSep stands between two entries, where a line may break.
+\tl_new:N \l__beltmap_spec_tl
+\tl_new:N \l__beltmap_gray_tl
+\cs_new_protected:Npn \BeltmapInk #1#2
+	{
+		\group_begin:
+		\extractcolorspec {#1} \l__beltmap_spec_tl
+		\exp_after:wN \convertcolorspec \l__beltmap_spec_tl { gray } \l__beltmap_gray_tl
+		\dim_compare:nNnTF { \l__beltmap_gray_tl pt } > { 0.55pt } { \color { black } } { \color { white } }
+		#2
+		\group_end:
+	}
+\cs_new_protected:Npn \BeltmapLegendItem #1#2#3#4
+	{
+		\mbox
+			{
+				\setlength \fboxsep { 1pt }
+				\str_if_eq:nnTF {#2} { icon }
+					{ \fcolorbox {#1} { #1!30!bm-p-fill } { \makebox [ 1.3em ] { \strut #3 } } }
+					{ \fcolorbox { bm-p-edge } {#1} { \makebox [ 1.7em ] { \strut \BeltmapInk {#1} { \bfseries \scriptsize #3 } } } }
+				\nobreak \, #4
+			}
+	}
+\cs_new_protected:Npn \BeltmapLegendModule #1#2
+	{
+		\mbox
+			{
+				\setlength \fboxsep { 0pt }
+				\raisebox { 0.1em } { \fcolorbox { bm-p-edge } {#1} { \rule { 0pt } { 0.6em } \rule { 0.6em } { 0pt } } }
+				\nobreak \, #2
+			}
+	}
+\cs_new_protected:Npn \BeltmapLegendSep { \hskip 1em plus 0.6em minus 0.2em \relax }
 \lua_now:n { beltmap = require('beltmap') }
 \tl_new:N \l__beltmap_factoriodata_tl
 \tl_new:N \l__beltmap_icons_tl
@@ -98,6 +134,10 @@
 \tl_new:N \l__beltmap_samenetwork_tl
 \tl_new:N \l__beltmap_cache_tl
 \tl_new:N \l__beltmap_outdir_tl
+\tl_new:N \l__beltmap_legend_tl
+\tl_new:N \l__beltmap_notes_tl
+\tl_new:N \l__beltmap_periods_tl
+\tl_new:N \l__beltmap_itemcolors_tl
 
 % A key taking true or false, stored as text for beltmap.lua to read.
 \cs_new_protected:Npn \__beltmap_bool_key:n #1
@@ -108,7 +148,7 @@
 				#1 .default:n = true ,
 			}
 	}
-\clist_map_function:nN { ends , heads , lanes , labels , openends , throughput , blocked , marks , demand , numbers , dimensions , cache } \__beltmap_bool_key:n
+\clist_map_function:nN { ends , heads , lanes , labels , openends , throughput , blocked , marks , demand , numbers , dimensions , cache , legend , notes } \__beltmap_bool_key:n
 % grid: true (normal), false (none), faint, or strong; grid major=n, rulers=n, dimensions.
 \keys_define:nn { beltmap }
 	{
@@ -174,6 +214,9 @@
 		alt .tl_set:N = \l__beltmap_alt_tl ,
 		annotate .tl_set:N = \l__beltmap_annotate_tl ,
 		tikz .tl_set:N = \l__beltmap_tikz_tl ,
+		% production layouts: periods of a repeating layout drawn; a color for an item by name
+		periods .tl_set:N = \l__beltmap_periods_tl ,
+		item~colors .tl_set:N = \l__beltmap_itemcolors_tl ,
 	}
 \ProcessKeyOptions [ beltmap ]
 

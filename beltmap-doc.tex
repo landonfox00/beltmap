@@ -171,7 +171,7 @@
 
 	\verb|\beltlayout[keys]{file}| reads, by the file's extension:
 	\begin{itemize}
-		\item \texttt{.json}: tiles in Factorio-SAT's format, the bare list \texttt{tiles[y][x]} or an object \texttt{\{"tiles": ..., "gap": 4, "inputs": [...], "outputs": [...], "tier": ...\}};
+		\item \texttt{.json}: tiles in Factorio-SAT's format, the bare list \texttt{tiles[y][x]} or an object \texttt{\{"tiles": ..., "gap": 4, "inputs": [...], "outputs": [...], "tier": ...\}}; or a production layout, an object with a list \texttt{"entities"} (section~\ref{sec:production});
 		\item \texttt{.jsonl}: search records; the smallest record with status \texttt{sat}, or the one picked by \key{pick} (network file) and \key{record} (counted from 0);
 		\item anything else: a blueprint string, a blueprint book, or the JSON inside one; \key{index} (from 0) or \key{label} (part of the label) picks a blueprint of a book.
 	\end{itemize}
@@ -634,6 +634,99 @@
 		\beltmapprintstring[0.6\linewidth]
 	\end{center}
 
+	\section{Production layouts}
+	\label{sec:production}
+
+	A production layout has crafting machines, beacons, inserters, and electric poles beside its belts. \textsf{beltmap} reads them from a blueprint string or from a layout file in its own format, and draws them with the belts. Items name the colors: each lane of a belt can carry an item, each machine shows its recipe's item, and each inserter takes the color of the item it moves.
+
+	\begin{center}
+		\begin{pictures}{@{}c@{\qquad}c@{}}
+			\beltlayout[tile=5mm]{examples/circuits.json} & \beltlayout[tile=5mm]{examples/smelting.json} \\[2pt]
+			\small\texttt{examples/circuits.json} & \small\texttt{examples/smelting.json}, two periods
+		\end{pictures}
+	\end{center}
+
+	\subsection{What is drawn}
+
+	\begin{tabularx}{\linewidth}{@{}l X@{}}
+		\toprule
+		Entity & Picture \\
+		\midrule
+		crafting machine & a body of its size; a plate in the color of its recipe's item, with the item's icon or initials; a square per module along the bottom; the note along the top \\
+		beacon & a lighter body with a ring, and its modules \\
+		inserter & an arrow the way it moves items, in the color of its first filter item; a bar at the tail of a long-handed inserter \\
+		electric pole & a disc; a big electric pole and a substation cover 2 by 2 tiles \\
+		belt, splitter & as in a belt layout; a belt with lane items shows each lane in its item's color over a gray belt \\
+		underground belt & as in a belt layout; the tunnel passes under machines and beacons, and with lane items its chevrons are halves, one per lane \\
+		other entity & a plain box with its name, when a layout file gives its size \\
+		\bottomrule
+	\end{tabularx}
+
+	The machines \textsf{beltmap} knows by name are the assembling machines, the furnaces, the chemical plant, the oil refinery, the centrifuge, the lab, the rocket silo, and those of Space Age: the foundry, the electromagnetic plant, the cryogenic plant, and the biochamber.
+
+	An inserter without a filter takes the color of what it picks up when the layout tells: the recipe of the machine it takes from, or the item of a belt whose lanes carry one item. Otherwise it is drawn in the ink of the theme.
+
+	Each item keeps one color for the whole document. The first item met takes the first color of a palette that color-blind readers can tell apart, and the \key{print} theme uses grays. \key{item colors} sets colors by name:
+	\begin{Verbatim}
+\beltmapset{item colors={iron-plate=blue!50!black, copper-plate=orange}}
+	\end{Verbatim}
+	A legend under the picture names each item with its plate and each module with its square, and \key{legend=false} leaves it out. A module's color is its kind's (speed blue, productivity red, efficiency green, quality purple), lighter for a lower tier. \key{notes=false} leaves out the notes.
+
+	\subsection{The layout file}
+
+	A layout file is a JSON object with a list \texttt{"entities"}. An entity is placed by the column \texttt{x} and the row \texttt{y} of its top left tile, with $x$ to the right and $y$ down, as in the game.
+
+	\begin{tabularx}{\linewidth}{@{}l l X@{}}
+		\toprule
+		Field & For & Meaning \\
+		\midrule
+		\texttt{name} & all & the game's internal name: \texttt{fast-transport-belt}, \texttt{assembling-machine-3}, \texttt{bulk-inserter} \\
+		\texttt{x}, \texttt{y} & all & column and row of the top left tile \\
+		\texttt{dir} & belts, inserters & \texttt{N}, \texttt{E}, \texttt{S}, or \texttt{W}: the way the belt runs, or the way the inserter moves items \\
+		\texttt{type} & underground belts & \texttt{input} (the default) or \texttt{output} \\
+		\texttt{left}, \texttt{right} & belts & the item on each lane, seen going the belt's way: on a belt running east, \texttt{left} is the north lane \\
+		\texttt{recipe} & machines & the recipe; its name picks the plate's color and icon \\
+		\texttt{modules} & machines, beacons & a list of module names, one per slot \\
+		\texttt{filter} & inserters & an item name, or a list of them \\
+		\texttt{note} & machines, beacons & a short line of text, such as a rate; \texttt{\textbackslash n} starts a new line \\
+		\texttt{size} & others & \texttt{[w, h]}: draws an entity \textsf{beltmap} does not know as a box \\
+		\bottomrule
+	\end{tabularx}
+
+	A splitter's \texttt{x} and \texttt{y} name the top left of its two tiles, and it takes \texttt{input\_priority}, \texttt{output\_priority} (\texttt{left} or \texttt{right}), and \texttt{filter} as in a blueprint. An entity of another kind without a \texttt{size} is left out and counted in the log. A belt or an inserter without \texttt{dir}, or a \texttt{dir} other than the four letters, stops the run with an error that names the entity.
+
+	Two optional fields sit beside \texttt{"entities"}. \texttt{"size": [W, H]} gives the frame, and the entities keep their coordinates; without it the frame is the smallest one around the entities. \texttt{"repeat": \{"rows": p\}} says the layout repeats downward every $p$ rows: rows $0$ to $p-1$ hold one period, a row outside them is taken modulo $p$, and a machine or beacon may reach past row $p-1$ into the next period. \key{periods=}$n$ draws $n$ periods, $2$ by default. Dashed lines mark where periods meet, the size of one period stands on the right, and entities that reach past the first or last period are cut at the edge.
+
+	These lines from \texttt{examples/smelting.json} give a belt, an inserter, a furnace, and a pole of the picture above:
+	\begin{Verbatim}
+{
+  "repeat": {"rows": 4},
+  "entities": [
+    {"name": "transport-belt", "x": 0, "y": 0, "dir": "S",
+     "left": "coal", "right": "iron-ore"},
+    {"name": "inserter", "x": 1, "y": 0, "dir": "E"},
+    {"name": "steel-furnace", "x": 2, "y": 0, "recipe": "iron-plate"},
+    {"name": "small-electric-pole", "x": 1, "y": 1},
+    ...
+  ]
+}
+	\end{Verbatim}
+
+	\subsection{From a blueprint string}
+
+	A blueprint string gives the same entities with their recipes, modules, and inserter filters, and the picture widens to hold them all. A blueprint holds no lane items and no notes, and Factorio 2.0 stores no recipe for a furnace, so a furnace's plate stays empty. In a blueprint an inserter's direction points to where it picks up, and \textsf{beltmap} draws the arrow the way items move.
+
+	\subsection{Analyses and blueprints written}
+
+	The analyses of section~\ref{sec:check} read the belts only: the same belts give the same verdicts with or without machines beside them. The belts of a production layout usually end at machines, so \key{ends} is \key{false} unless given. \cs{beltmapstring} and \key{blueprint} write the belts only, and \key{blueprint} says so in the log.
+
+	The TikZ library draws the entities by hand too. In a \texttt{tikzpicture} with the library loaded, these lines place a long-handed inserter that moves red items down and a substation:
+	\begin{Verbatim}
+\pic at (2.5,-0.5) {bm inserter={down, item=red, long}};
+\pic at (4,-1) {bm pole=substation};
+	\end{Verbatim}
+	Machines and beacons are rectangles in the styles \texttt{bm machine} and \texttt{bm beacon}.
+
 	\section{Galleries, animations, and export}
 
 	\verb|\beltgallery[keys]{file.jsonl}| draws every record with status \texttt{sat} of a search file: \key{columns} cells to a row (3 by default), each with its network file, size and area, and \cs{beltmapcaption}. \key{pick} keeps one network file and \key{limit} the first so many records; the other keys apply to every cell.
@@ -723,6 +816,9 @@ python beltmap_export.py examples/f00_9x10.json --keys "mix, labels" --gif f00.g
 		\key{ends}, \key{heads} & \key{true} & the shaded entry and exit lines, the arrowheads \\
 		\key{openends} & \key{true} & the stub of belt from a splitter's edge on a belt that runs straight to an output \\
 		\key{icons} & \key{true} & game icons from your copy of Factorio, or placeholders with \key{false} \\
+		\key{periods} & 2 & periods drawn of a repeating production layout \\
+		\key{legend}, \key{notes} & \key{true} & a production layout's legend, and the notes on its machines \\
+		\key{item colors} & & colors of items by name: \texttt{\{iron-plate=blue!50!black\}} \\
 		\key{factorio data} & found & the game's \texttt{data} folder \\
 		\key{alt} & generated & alternative text in a tagged PDF \\
 		\key{annotate} & & TikZ code drawn after the layout \\
@@ -771,7 +867,11 @@ python beltmap_export.py examples/f00_9x10.json --keys "mix, labels" --gif f00.g
 	\begin{itemize}
 		\item Lua\LaTeX{} only: the package stops with a message under pdf\LaTeX{} or Xe\LaTeX. The TikZ library alone runs anywhere.
 		\item Blueprints were tested in Factorio 2.1.24 only. Strings in 1.1 numbering went through that version's import, not into Factorio 1.1. Written in 1.1 numbering, a filter loses its quality.
-		\item Entities other than belts, underground belts, and splitters are left out, and counted in the log.
+		\item Entities other than belts, underground belts, splitters, crafting machines, beacons, inserters, and electric poles are left out, and counted in the log. A layout file draws one as a box when it gives the size; in a blueprint a modded machine is left out.
+		\item Machines, beacons, inserters, and poles in blueprints were checked against the blueprints and prototypes in the game's data files, not imported into the game.
+		\item A note longer than one line of the machine's width runs over the recipe plate.
+		\item A layout file repeats downward only; \key{flow} turns the picture after.
+		\item The period mark reads \emph{repeats every $p$ rows}, in English.
 		\item The shares, \key{blocked}, \key{lane balance}, and \key{mix} have no belt capacity, so they describe light load. Under full load in the game, each output of f00 carries mostly one input.
 		\item Every test treats all items as one item: filters are ignored, except by \key{same network}.
 		\item \key{full load} is a fluid model. It runs at most $0.101$ belts above the game on the layouts measured, because real items leave gaps that a fluid does not.

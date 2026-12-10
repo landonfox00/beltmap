@@ -1,0 +1,26 @@
+{
+  "entities": [
+    {"name": "transport-belt", "x": 0, "y": 0, "dir": "E", "left": "iron-plate", "right": "copper-plate"},
+    {"name": "transport-belt", "x": 1, "y": 0, "dir": "E", "left": "iron-plate", "right": "copper-plate"},
+    {"name": "transport-belt", "x": 2, "y": 0, "dir": "E", "left": "iron-plate", "right": "copper-plate"},
+    {"name": "transport-belt", "x": 3, "y": 0, "dir": "E", "left": "iron-plate", "right": "copper-plate"},
+    {"name": "transport-belt", "x": 4, "y": 0, "dir": "E", "left": "iron-plate", "right": "copper-plate"},
+    {"name": "transport-belt", "x": 5, "y": 0, "dir": "E", "left": "iron-plate", "right": "copper-plate"},
+    {"name": "transport-belt", "x": 6, "y": 0, "dir": "E", "left": "iron-plate", "right": "copper-plate"},
+    {"name": "transport-belt", "x": 7, "y": 0, "dir": "E", "left": "iron-plate", "right": "copper-plate"},
+    {"name": "assembling-machine-2", "x": 0, "y": 2, "recipe": "copper-cable", "modules": ["speed-module", "speed-module"]},
+    {"name": "assembling-machine-2", "x": 4, "y": 2, "recipe": "electronic-circuit", "modules": ["productivity-module-2", "productivity-module-2"], "note": "+8%"},
+    {"name": "fast-inserter", "x": 1, "y": 1, "dir": "S", "filter": "copper-plate"},
+    {"name": "fast-inserter", "x": 5, "y": 1, "dir": "S", "filter": "iron-plate"},
+    {"name": "fast-inserter", "x": 3, "y": 3, "dir": "E"},
+    {"name": "inserter", "x": 6, "y": 5, "dir": "S"},
+    {"name": "medium-electric-pole", "x": 3, "y": 1},
+    {"name": "medium-electric-pole", "x": 4, "y": 6},
+    {"name": "transport-belt", "x": 0, "y": 6, "dir": "E"},
+    {"name": "transport-belt", "x": 1, "y": 6, "dir": "E"},
+    {"name": "transport-belt", "x": 2, "y": 6, "dir": "E"},
+    {"name": "underground-belt", "x": 3, "y": 6, "dir": "E", "type": "input"},
+    {"name": "underground-belt", "x": 6, "y": 6, "dir": "E", "type": "output", "right": "electronic-circuit"},
+    {"name": "transport-belt", "x": 7, "y": 6, "dir": "E", "right": "electronic-circuit"}
+  ]
+}

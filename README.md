@@ -30,6 +30,7 @@ This draws one splitter on two belts. `expect=balanced` makes LuaLaTeX stop with
 | test whether two layouts are one network | `same network=file` |
 | draw the network without its positions | `view=graph`, `view=wires` |
 | get the blueprint back out of the PDF | `blueprint` |
+| draw machines, beacons, inserters, and poles with the belts | a blueprint, or a layout file with `"entities"` |
 
 The manual is `beltmap-doc.pdf`, and changes are in `CHANGELOG.md`.
 
@@ -76,7 +77,7 @@ CI runs these on a pinned TeX Live 2026, on TeX Live 2024 (the oldest supported)
 ## Known limitations
 
 - Blueprints were tested in Factorio 2.1.24 only.
-- Entities other than belts, underground belts, and splitters are left out.
+- Entities other than belts, underground belts, splitters, crafting machines, beacons, inserters, and electric poles are left out. The analyses read the belts only.
 - `throughput` is max-flow only: necessary for full throughput, not sufficient. `full load` is a fluid model, at most 0.101 belts above the game on the 1392 choices measured.
 
 The full list is at the end of the manual.
