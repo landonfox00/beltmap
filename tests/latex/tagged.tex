@@ -17,5 +17,16 @@ A balancer, its wire diagram, and a picture with its own alternative text.
 
 \beltlayout[alt={Two splitters side by side.}]{\examples/f05_11x8.txt}
 
+A production layout with its legend, and one that repeats.
+
+\beltlayout{\examples/circuits.json}
+
+\beltlayout[periods=3]{\examples/smelting.json}
+
+% the period mark inside a table: a line break in a node breaks the table's tagging
+\begin{tabular}{cc}
+	\beltlayout[tile=3mm]{\examples/smelting.json} & \beltlayout[tile=3mm, flow=right]{\examples/smelting.json}
+\end{tabular}
+
 Inline \beltglyph{splitter} glyph.
 \end{document}

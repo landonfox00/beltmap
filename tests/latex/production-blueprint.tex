@@ -1,0 +1,11 @@
+% A production layout written as a blueprint keeps only its belts, and says so.
+% test: engine=lualatex
+% test: expect=ok
+% test: log-contains=beltmap warning: the blueprint of a production layout holds only its belts
+% test: file-exists=production-blueprint-blueprint-1.txt
+\documentclass{article}
+\usepackage{beltmap}
+\input{paths}
+\begin{document}
+\beltlayout[blueprint=file]{\examples/circuits.json}
+\end{document}

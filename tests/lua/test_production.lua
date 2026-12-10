@@ -1,0 +1,315 @@
+-- Production layouts: machines, beacons, inserters and poles, from layout files and from
+-- blueprint strings; lanes by item, repeating layouts, and the pictures.
+local T = require('lib')
+local bm = T.bm
+
+local function layout(text, opts) return bm.layout_from_text(text, 'json', opts or {}) end
+
+local function things(L, kind)
+	local out = {}
+	for _, t in ipairs(L.things or {}) do
+		if t.kind == kind then out[#out + 1] = t end
+	end
+	return out
+end
+
+local function picture(L, opts)
+	bm.reset_items()
+	return table.concat(bm.tikz(bm.prepare(L, opts or {})), '\n')
+end
+
+local function has(s, needle) return s:find(needle, 1, true) ~= nil end
+
+local function fails(f, pattern)
+	local ok, err = pcall(f)
+	T.ok(not ok, 'expected an error matching ' .. pattern)
+	local msg = type(err) == 'table' and err.beltmap or tostring(err)
+	T.ok(msg:find(pattern, 1, true), 'error was: ' .. msg)
+end
+
+-- A blueprint string of the given entities, in the format of Factorio 2.0 or 1.1.
+local function blueprint(entities, version)
+	local v = version or { 2, 0, 28 }
+	local packed = (v[1] << 48) | (v[2] << 32) | (v[3] << 16)
+	return bm.encode_blueprint({ blueprint = { item = 'blueprint', version = packed, entities = entities } })
+end
+
+local function belt_row(x0, x1, y, dir, extra)
+	local out = {}
+	for x = x0, x1 do
+		local e = { name = 'transport-belt', position = { x = x + 0.5, y = y + 0.5 }, direction = dir }
+		for k, v in pairs(extra or {}) do e[k] = v end
+		out[#out + 1] = e
+	end
+	return out
+end
+
+return {
+	{ 'layout file: entities, lanes, filters, modules and notes', function()
+		local L = T.example('circuits.json')
+		T.ok(L.production, 'a production layout')
+		T.eq(L.w, 8)
+		T.eq(L.h, 7)
+		T.eq(#things(L, 'machine'), 2)
+		T.eq(#things(L, 'inserter'), 4)
+		T.eq(#things(L, 'pole'), 2)
+		local cable, circuit = things(L, 'machine')[1], things(L, 'machine')[2]
+		T.eq(cable.recipe, 'copper-cable')
+		T.eq(#cable.modules, 2)
+		T.eq(circuit.note, '+8%')
+		T.eq(circuit.x, 4)
+		T.eq(circuit.w, 3)
+		local filtered = things(L, 'inserter')[1]
+		T.eq(filtered.filters[1], 'copper-plate')
+		T.eq(filtered.dir, 3, 'S: items move down')
+		T.eq(L.lanes['0,0'].left, 'iron-plate')
+		T.eq(L.lanes['0,0'].right, 'copper-plate')
+		T.eq(L.lanes['7,6'].right, 'electronic-circuit')
+		T.eq(L.lanes['7,6'].left, nil)
+	end },
+	{ 'layout file: a size keeps the coordinates, and unknown entities', function()
+		local L = layout([[{"size": [6, 4], "entities": [
+			{"name": "fast-transport-belt", "x": 2, "y": 1, "dir": "E"},
+			{"name": "wooden-chest", "x": 4, "y": 1, "size": [1, 1]},
+			{"name": "pipe", "x": 0, "y": 0}]}]])
+		T.eq(L.w, 6)
+		T.eq(L.h, 4)
+		T.eq(L.cells['2,1'].tier, 'red')
+		local box = things(L, 'box')[1]
+		T.eq(box.name, 'wooden-chest')
+		T.eq(box.x, 4)
+		T.eq(#L.skipped, 1)
+		T.eq(L.skipped[1], 'pipe')
+	end },
+	{ 'layout file: without a size, the layout starts at its top left entity', function()
+		local L = layout([[{"entities": [
+			{"name": "assembling-machine-1", "x": 10, "y": 20},
+			{"name": "inserter", "x": 13, "y": 21, "dir": "W"},
+			{"name": "transport-belt", "x": 14, "y": 21, "dir": "N"}]}]])
+		T.eq(L.w, 5)
+		T.eq(L.h, 3)
+		T.eq(things(L, 'machine')[1].x, 0)
+		T.eq(things(L, 'inserter')[1].x, 3)
+		T.ok(L.cells['4,1'], 'the belt moved with the rest')
+	end },
+	{ 'layout file: mistakes are reported', function()
+		fails(function() layout('{"entities": [{"name": "transport-belt", "x": 0, "y": 0}]}') end, 'needs "dir"')
+		fails(function() layout('{"entities": [{"name": "inserter", "x": 0, "y": 0, "dir": "Q"}]}') end, '"dir" is N, E, S or W')
+		fails(function() layout('{"entities": [{"name": "inserter", "y": 0, "dir": "N"}]}') end, 'no column "x"')
+		fails(function() layout('{"entities": [{"name": "pipe", "x": 0, "y": 0}]}') end, 'no entity beltmap draws')
+		fails(function() layout('{"repeat": {"rows": 0}, "entities": [{"name": "beacon", "x": 0, "y": 0}]}') end, '"repeat" is {"rows": p}')
+		fails(function() layout('{"entities": [{"name": "underground-belt", "x": 0, "y": 0, "dir": "E", "type": "in"}]}') end, '"type" is input or output')
+	end },
+	{ 'layout file: a splitter covers two tiles across its direction', function()
+		local L = layout([[{"entities": [
+			{"name": "splitter", "x": 1, "y": 0, "dir": "E", "output_priority": "left"},
+			{"name": "transport-belt", "x": 0, "y": 0, "dir": "E"},
+			{"name": "transport-belt", "x": 0, "y": 1, "dir": "E"},
+			{"name": "transport-belt", "x": 2, "y": 0, "dir": "E"},
+			{"name": "transport-belt", "x": 2, "y": 1, "dir": "E"}]}]])
+		local tr = bm.trace(L, 10)
+		T.eq(#tr.splitters, 1)
+		T.eq(tr.splitters[1].output, 'left')
+		T.eq(tr.splitters[1].tiles[1].y, 1, 'the head is the tile whose partner lies to its left')
+	end },
+	{ 'repeating layout: belts in every period, entities clipped at the window', function()
+		local L = layout([[{"repeat": {"rows": 4}, "entities": [
+			{"name": "transport-belt", "x": 0, "y": 0, "dir": "S", "left": "coal"},
+			{"name": "transport-belt", "x": 0, "y": 1, "dir": "S", "left": "coal"},
+			{"name": "transport-belt", "x": 0, "y": 2, "dir": "S", "left": "coal"},
+			{"name": "transport-belt", "x": 0, "y": 3, "dir": "S", "left": "coal"},
+			{"name": "steel-furnace", "x": 1, "y": 3}]}]], { periods = 3 })
+		T.eq(L.h, 12)
+		local n = 0
+		for _ in pairs(L.cells) do n = n + 1 end
+		T.eq(n, 12, 'four belts in each of three periods')
+		T.eq(L.lanes['0,11'].left, 'coal')
+		local f = things(L, 'machine')
+		-- the furnace of rows 3-4 sticks out of each period: the copy above the window shows its
+		-- last row, the last copy is cut at the bottom
+		T.eq(#f, 4)
+		T.eq(f[1].y, -1)
+		T.ok(f[1].clip and f[4].clip and not f[2].clip, 'the copies at the edges are clipped')
+		T.eq(L.period.size, 4)
+		T.eq(#L.period.cuts, 4)
+		T.eq(L.window[4], 12)
+		local tr = bm.trace(L, 10)
+		T.eq(#tr.segs, 1, 'the periods join into one belt')
+	end },
+	{ 'repeating layout: turning it turns the period and the window', function()
+		local L = bm.layout_from_file(T.root .. '/examples/smelting.json', { periods = 2 })
+		local R = bm.rotate(L, 1)
+		T.eq(R.w, L.h)
+		T.eq(R.h, L.w)
+		T.eq(R.period.cuts[1][1], R.period.cuts[1][3], 'the cuts are columns now')
+		local back = bm.rotate(R, 3)
+		for i, t in ipairs(L.things) do
+			T.eq(back.things[i].x, t.x)
+			T.eq(back.things[i].y, t.y)
+			T.eq(back.things[i].dir, t.dir)
+		end
+		for k, ln in pairs(L.lanes) do T.eq(back.lanes[k].left, ln.left) end
+		T.eq(back.window[3], L.window[3])
+		local s = picture(R)
+		T.ok(has(s, 'repeats every 4 columns'), 'the mark names columns')
+	end },
+	{ 'blueprint 2.0: machines, beacons, inserters and poles', function()
+		local ents = belt_row(0, 4, 0, 4)
+		ents[#ents + 1] = { name = 'assembling-machine-3', position = { x = 1.5, y = 2.5 }, recipe = 'iron-gear-wheel',
+			items = { { id = { name = 'productivity-module-3' }, items = { in_inventory = { { inventory = 4, stack = 0 }, { inventory = 4, stack = 1 } } } },
+				{ id = { name = 'coal' }, items = { in_inventory = { { inventory = 1, stack = 0 } } } } } }
+		ents[#ents + 1] = { name = 'beacon', position = { x = 6.5, y = 2.5 },
+			items = { { id = { name = 'speed-module-3', quality = 'normal' }, items = { in_inventory = { { inventory = 1, stack = 0 }, { inventory = 1, stack = 1 } } } } } }
+		-- direction south (8): it picks up south of itself, so items move north
+		ents[#ents + 1] = { name = 'fast-inserter', position = { x = 3.5, y = 1.5 }, direction = 8, use_filters = true,
+			filters = { { index = 2, name = 'iron-plate', quality = 'normal', comparator = '=' }, { index = 1, name = 'copper-plate' } } }
+		ents[#ents + 1] = { name = 'long-handed-inserter', position = { x = 4.5, y = 1.5 }, direction = 0 }
+		ents[#ents + 1] = { name = 'bulk-inserter', position = { x = 0.5, y = 1.5 }, direction = 4, filter_mode = 'blacklist',
+			use_filters = true, filters = { { index = 1, name = 'coal' } } }
+		ents[#ents + 1] = { name = 'substation', position = { x = 9, y = 1 } }
+		ents[#ents + 1] = { name = 'medium-electric-pole', position = { x = 5.5, y = 1.5 } }
+		ents[#ents + 1] = { name = 'pipe', position = { x = 0.5, y = 5.5 } }
+		local L = bm.layout_from_text(blueprint(ents), nil, {})
+		T.ok(L.production)
+		T.eq(L.numbering, 16)
+		local m = things(L, 'machine')[1]
+		T.eq(m.recipe, 'iron-gear-wheel')
+		T.eq(#m.modules, 2, 'two module slots; the coal is fuel, not a module')
+		T.eq(m.x, 0)
+		T.eq(m.y, 1)
+		T.eq(#things(L, 'beacon')[1].modules, 2)
+		local ins = things(L, 'inserter')
+		T.eq(ins[1].dir, 1, 'items move north')
+		T.eq(ins[1].filters[1], 'copper-plate', 'filters in the order of their index')
+		T.eq(ins[2].dir, 3, 'direction north: items move south')
+		T.eq(ins[2].reach, 2)
+		T.eq(ins[3].dir, 2, 'direction east: items move west')
+		T.eq(ins[3].filters, nil, 'a blacklist is not an item to show')
+		local poles = things(L, 'pole')
+		T.eq(poles[1].w, 2)
+		T.eq(poles[1].x, 8)
+		T.eq(poles[1].y, 0)
+		T.eq(#L.skipped, 1)
+	end },
+	{ 'blueprint 1.1 and 1.2: module counts, filters, directions', function()
+		local ents = belt_row(0, 2, 0, 2)
+		ents[#ents + 1] = { name = 'assembling-machine-2', position = { x = 1.5, y = 2.5 }, recipe = 'copper-cable',
+			items = { ['speed-module-2'] = 2 } }
+		ents[#ents + 1] = { name = 'filter-inserter', position = { x = 0.5, y = 0.5 + 4 }, direction = 4,
+			filters = { { index = 1, name = 'copper-plate' } } }
+		local L = bm.layout_from_text(blueprint(ents, { 1, 1, 110 }), nil, {})
+		T.eq(L.numbering, 8)
+		T.eq(#things(L, 'machine')[1].modules, 2)
+		local ins = things(L, 'inserter')[1]
+		T.eq(ins.dir, 1, 'direction south in 1.1 (4): items move north')
+		T.eq(ins.filters[1], 'copper-plate')
+		-- 2.0 before its release called itself 1.2 and counted 16 directions
+		local L2 = bm.layout_from_text(blueprint(belt_row(0, 2, 0, 4), { 1, 2, 3 }), nil, {})
+		T.eq(L2.numbering, 16)
+		T.eq(L2.cells['0,0'].output_direction, 0, 'east')
+	end },
+	{ 'analyses: the other entities change nothing about the belts', function()
+		local s = T.read(T.root .. '/examples/f04_11x8.txt')
+		local obj = bm.decode_blueprint(s)
+		local found = bm.blueprints_in(obj)
+		local bp = found[1].bp
+		local plain = bm.blueprint_layout(bp)
+		local more = {}
+		for _, e in ipairs(bp.entities) do more[#more + 1] = e end
+		local x0, y0 = math.huge, math.huge
+		for _, e in ipairs(bp.entities) do x0, y0 = math.min(x0, e.position.x), math.min(y0, e.position.y) end
+		more[#more + 1] = { name = 'assembling-machine-2', position = { x = x0 - 3, y = y0 + 1 }, recipe = 'iron-gear-wheel' }
+		-- west, counted as the blueprint counts its directions
+		more[#more + 1] = { name = 'inserter', position = { x = x0 - 1, y = y0 }, direction = plain.numbering == 16 and 12 or 6 }
+		more[#more + 1] = { name = 'medium-electric-pole', position = { x = x0, y = y0 - 2 } }
+		local with = bm.blueprint_layout({ entities = more, version = bp.version })
+		T.ok(with.production and not plain.production)
+		local a = bm.prepare(plain, { mix = 'blend' })
+		local b = bm.prepare(with, { mix = 'blend' })
+		T.eq(b.tr.w, a.tr.w)
+		T.eq(b.tr.h, a.tr.h)
+		T.eq(#b.tr.segs, #a.tr.segs)
+		T.eq(b.tr.flow, a.tr.flow)
+		T.eq(b.bal.verdict, a.bal.verdict)
+		local na, nb = T.net(plain), T.net(with)
+		for o = 1, #na.outputs do
+			T.eq(table.concat(T.output_shares(nb, o), ' '), table.concat(T.output_shares(na, o), ' '))
+		end
+	end },
+	{ 'picture: machines, inserters, poles, lanes, tunnels and the legend', function()
+		local s = picture(T.example('circuits.json'))
+		for _, needle in ipairs({ '\\path[bm machine]', '\\BeltmapInk{bmx', '\\path[bm module=bmm',
+			'{bm inserter={down, item=bmx', '{bm inserter={right, item=bmx1}}', '{bm pole=medium}',
+			'\\path[bm band={bmx', '\\path[bm belt=bm-idle]', '\\BeltmapLegendItem{bmx1}{text}{CC}{copper cable}',
+			'\\BeltmapLegendModule{bmm', '{+8\\%}' }) do
+			T.ok(has(s, needle), 'missing ' .. needle)
+		end
+		T.ok(not has(s, 'bm end'), 'no shaded ends by default')
+		T.ok(not has(s, '\\clip'), 'nothing to clip without a repeat')
+		-- the cable assembler hands its cable to the next one: that inserter takes the cable's color
+		local L = T.example('circuits.json')
+		local st = bm.prepare(L, {})
+		local prod = bm.production_prep(st)
+		local direct = things(L, 'inserter')[3]
+		T.eq(prod.inserter_item[direct], 'copper-cable')
+		T.eq(prod.inserter_item[things(L, 'inserter')[4]], 'electronic-circuit')
+	end },
+	{ 'picture: a repeating layout clips, marks its periods, and the lanes of a tunnel', function()
+		local s = picture(bm.layout_from_file(T.root .. '/examples/smelting.json', { periods = 2 }))
+		T.ok(has(s, '\\clip (0,0) rectangle (6,-8);'), 'the window')
+		T.ok(has(s, '\\path[bm period] (0,-4) -- (6,-4);'), 'a period line')
+		T.ok(has(s, '{repeats every};') and has(s, '{4 rows};'), 'the period mark')
+		T.ok(has(s, '{bm pole=small}'))
+		local t = picture(layout([[{"entities": [
+			{"name": "underground-belt", "x": 0, "y": 0, "dir": "E", "type": "input", "left": "coal", "right": "stone"},
+			{"name": "underground-belt", "x": 3, "y": 0, "dir": "E", "type": "output"}]}]]))
+		T.ok(has(t, '\\path[bm tunnel lane={1}{bmx1}]'), 'the left lane: coal')
+		T.ok(has(t, '\\path[bm tunnel lane={-1}{bmx2}]'), 'the right lane: stone')
+	end },
+	{ 'picture: item colors last the document; item colors= and the print theme', function()
+		bm.reset_items()
+		local L = T.example('circuits.json')
+		local first = table.concat(bm.tikz(bm.prepare(L, {})), '\n')
+		local second = table.concat(bm.tikz(bm.prepare(bm.layout_from_file(T.root .. '/examples/smelting.json', {}), {})), '\n')
+		T.ok(has(first, '\\definecolor{bmx4}'), 'iron plate is the fourth item met')
+		T.ok(has(second, '\\definecolor{bmx4}'), 'and keeps its color in the next picture')
+		T.ok(has(second, '\\definecolor{bmx5}') and not has(second, '\\definecolor{bmx1}'), 'coal is new')
+		local over = picture(L, { item_colors = bm.item_colors_opt('copper-cable=red!70!black, iron-plate = gray') })
+		T.ok(has(over, '\\colorlet{bmx1}{red!70!black}'))
+		T.ok(has(over, '\\colorlet{bmx4}{gray}'))
+		local print_ = picture(L, { theme = 'print' })
+		for r, g, b in print_:gmatch('\\definecolor{bmx%d+}{RGB}{(%d+),(%d+),(%d+)}') do
+			T.ok(r == g and g == b, 'grays in the print theme')
+		end
+		local off = picture(L, { legend = false, notes = false })
+		T.ok(not has(off, 'BeltmapLegend') and not has(off, '+8'), 'legend=false, notes=false')
+	end },
+	{ 'picture: an entity outside the belts widens the frame', function()
+		local ents = belt_row(0, 2, 0, 4)
+		ents[#ents + 1] = { name = 'beacon', position = { x = 1.5, y = 3.5 } }
+		local s = picture(bm.layout_from_text(blueprint(ents), nil, {}))
+		T.ok(has(s, '\\path[bm frame] (0,0) rectangle (3,-5);'), s:match('\\path%[bm frame%][^\n]*') or 'no frame')
+	end },
+	{ 'describe and caption', function()
+		local st = bm.prepare(T.example('circuits.json'), {})
+		local d = bm.describe(st)
+		T.ok(has(d, 'Production layout of 8 by 7 tiles: 2 machines (1 copper cable, 1 electronic circuit), 4 inserters, 2 electric poles'), d)
+		T.ok(has(d, 'colored by the item they carry'), d)
+		T.eq(bm.caption(st), '8$\\times$7 \\textperiodcentered\\ 2 machines \\textperiodcentered\\ 4 inserters')
+		local rep = bm.prepare(bm.layout_from_file(T.root .. '/examples/smelting.json', { periods = 3 }), {})
+		T.ok(has(bm.describe(rep), 'Production layout of 6 by 4 tiles: 2 machines (2 iron plate), 4 inserters, 2 electric poles, 8 belt tiles. It repeats every 4 rows; 3 periods are drawn'), bm.describe(rep))
+		T.ok(has(bm.caption(rep), 'repeats every 4 rows'))
+	end },
+	{ 'a layout of machines alone draws', function()
+		local L = layout('{"entities": [{"name": "assembling-machine-1", "x": 0, "y": 0, "recipe": "iron-chest"}, {"name": "inserter", "x": 3, "y": 1, "dir": "E"}]}')
+		T.eq(next(L.cells), nil)
+		local s = picture(L)
+		T.ok(has(s, '{bm inserter={right, item=bmx1}}'), 'the chest maker hands out chests')
+		T.ok(has(bm.describe(bm.prepare(L, {})), '1 machine (1 iron chest), 1 inserter'))
+	end },
+	{ 'names and notes are printed as written', function()
+		T.eq(bm.tex_text('50% & #1_a {b} ~^\\'), '50\\% \\& \\#1\\_a \\{b\\} \\textasciitilde{}\\textasciicircum{}\\textbackslash{}')
+		local s = picture(layout('{"entities": [{"name": "lab", "x": 0, "y": 0, "note": "a_b\\nc"}]}'))
+		T.ok(has(s, 'at (1.5,-0.2) {a\\_b};') and has(s, 'at (1.5,-0.66) {c};'), 'a line break in a note')
+	end },
+}

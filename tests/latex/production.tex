@@ -1,0 +1,27 @@
+% Production layouts: the examples in every theme, the keys of production layouts, a repeating
+% layout turned by flow=, and machines read from a blueprint string.
+% test: engine=lualatex
+% test: expect=ok
+% test: log-lacks=beltmap warning
+% test: log-contains=beltmap: left out 1 entities of other kinds
+\documentclass{article}
+\usepackage[margin=1cm]{geometry}
+\usepackage{beltmap}
+\input{paths}
+\begin{document}
+\foreach \th in {schematic, dark, transit, print, industrial} {%
+	\beltlayout[theme=\th, tile=3mm]{\examples/circuits.json}%
+	\beltlayout[theme=\th, tile=3mm]{\examples/smelting.json}\par
+}
+\beltlayout[periods=3, legend=false, notes=false, grid=faint, tile=3mm]{\examples/smelting.json}
+\beltlayout[periods=1, flow=right, dimensions, tile=3mm]{\examples/smelting.json}
+\beltlayout[item colors={copper-cable=red!70!black, iron-plate=gray}, lanes, heads=false, tile=3mm]{\examples/circuits.json}
+\beltlayout[mix, tile=3mm]{\examples/circuits.json}
+\beltlayout[view=graph, tile=3mm]{\examples/circuits.json}
+
+\beltmapcaption
+
+\beltblueprint[tile=3mm]{0eNqVlN1uwyAMhd/F12FKyM+WvMpUVSTxWmsEIqDtqoh3H222RmuXTVwhCP7sHB8zQSsPOBpSDpoJUDlyhBaa1wl6Mtg50gqaIpk/nbfqMLRooMkSUGJAaOBNWMecEcqO2jjWonSQwKgtzbETfECTPpUJnK+r98k/bB7HzmLYeRybx7CLOHYewy7j2EUMu4pjlzHs5zh2dce+o70kQA6H2Z/UX4K+6HZE7Nmg+4NE8Ldr4ZbakjoGjjbnOWzZhXKtE917yOc33m9utQprcWglqR0bRLcnhYyvGy80MmQMItB4CSajFduhMOy0R5Rwp1H6oFF9y0vKonHhbDVX9ih6xh+nM/0p+zr324T8d8GzZc5PWveoWLdH+4fh1jjLTNtBSMlQhvINdWzUoWGrZV1/dzO3M8Quj1UCUgQLhbOL0jbsj2jsFVBWvC7quix5WeU89f4TRRyd7jEu}
+
+\beltmapcaption
+\end{document}

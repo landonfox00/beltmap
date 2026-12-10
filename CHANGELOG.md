@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Added:
+
+- Production layouts: crafting machines with their recipes and modules, beacons, inserters with the way they move items and their filter item, and electric poles, drawn with the belts. They are read from blueprint strings and from a new layout file, a JSON object with a list `"entities"`, which also takes the item on each belt lane, notes on machines, and `"repeat": {"rows": p}` for a layout that repeats downward.
+- Keys `periods` (periods drawn of a repeating layout), `legend`, `notes`, and `item colors`. Each item keeps one color for the whole document.
+- `examples/circuits.json` and `examples/smelting.json`.
+- In the TikZ library, the pics `bm inserter` and `bm pole` and the styles `bm machine`, `bm beacon`, and `bm tunnel lane`.
+
+Fixed:
+
+- A blueprint whose version reads 1.2 (Factorio 2.0 before its release) or whose directions go past 7 was read with 8 directions. Both now count 16.
+
 ## 0.6 (2026-11-23)
 
 Added:

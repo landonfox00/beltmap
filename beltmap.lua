@@ -177,23 +177,9 @@ local function copy(t)
 	return u
 end
 
--- {[{x,y}] = tile} with any coordinates -> a layout moved to start at 0, with the input
--- direction of every belt that has none set by Factorio's rule: a belt turns when exactly
+-- The input direction of every belt that has none, by Factorio's rule: a belt turns when exactly
 -- one neighbor feeds it from a side and none from behind.
-local function from_cells(list)
-	if #list == 0 then fail('the layout holds no belts, underground belts or splitters') end
-	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
-	for _, e in ipairs(list) do
-		x0, y0 = math.min(x0, e[1]), math.min(y0, e[2])
-		x1, y1 = math.max(x1, e[1]), math.max(y1, e[2])
-	end
-	local L = { w = x1 - x0 + 1, h = y1 - y0 + 1, cells = {} }
-	for _, e in ipairs(list) do
-		local t = e[3]
-		t.pos = P(e[1] - x0, e[2] - y0)
-		if L.cells[t.pos.k] then fail('two entities on the tile ' .. t.pos.k) end
-		L.cells[t.pos.k] = t
-	end
+local function settle_turns(L)
 	local function feeds(c, d)
 		local n = L.cells[add(c, d, -1).k]
 		if n == nil or (n.type == 'underground_belt' and n.is_input) then return false end
@@ -208,6 +194,44 @@ local function from_cells(list)
 			end
 			t.input_direction = (#sides == 1 and not feeds(t.pos, o)) and sides[1] or o
 		end
+	end
+	return L
+end
+
+-- Belt tiles {x, y, tile} at the given coordinates, as the cells of a layout of w by h tiles.
+local function place_cells(list, dx, dy, w, h)
+	local L = { w = w, h = h, cells = {} }
+	for _, e in ipairs(list) do
+		local t = e[3]
+		t.pos = P(e[1] - dx, e[2] - dy)
+		if L.cells[t.pos.k] then fail('two entities on the tile ' .. t.pos.k) end
+		L.cells[t.pos.k] = t
+	end
+	return settle_turns(L)
+end
+
+-- {[{x,y}] = tile} with any coordinates -> a layout moved to start at 0.  things (optional) are
+-- the other entities of a production layout, { x, y, w, h, ... } with x, y their top left tile:
+-- they move with the belts but do not change the layout's size, so the belts are traced and
+-- analyzed as without them.  A layout without belts takes its size from the things.
+local function from_cells(list, things)
+	things = things or {}
+	if #list == 0 and #things == 0 then fail('the layout holds no belts, underground belts or splitters') end
+	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, e in ipairs(list) do
+		x0, y0 = math.min(x0, e[1]), math.min(y0, e[2])
+		x1, y1 = math.max(x1, e[1]), math.max(y1, e[2])
+	end
+	if #list == 0 then
+		for _, t in ipairs(things) do
+			x0, y0 = math.min(x0, t.x), math.min(y0, t.y)
+			x1, y1 = math.max(x1, t.x + t.w - 1), math.max(y1, t.y + t.h - 1)
+		end
+	end
+	local L = place_cells(list, x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+	if #things > 0 then
+		for _, t in ipairs(things) do t.x, t.y = t.x - x0, t.y - y0 end
+		L.things = things
 	end
 	return L
 end
@@ -238,6 +262,8 @@ local function from_tile_rows(rows)
 	return L
 end
 
+-- A quarter turn counterclockwise, turns times.  The tile in column x, row y goes to column y,
+-- row w - 1 - x; a production layout's other entities, lane items and repeat turn with it.
 function M.rotate(L, turns)
 	for _ = 1, turns % 4 do
 		local N = { w = L.h, h = L.w, cells = {} }
@@ -249,6 +275,35 @@ function M.rotate(L, turns)
 			u.pos = P(t.pos.y, L.w - 1 - t.pos.x)
 			N.cells[u.pos.k] = u
 		end
+		if L.things then
+			N.things = {}
+			for i, t in ipairs(L.things) do
+				local u = copy(t)
+				u.x, u.y, u.w, u.h = t.y, L.w - t.x - t.w, t.h, t.w
+				if u.dir then u.dir = (u.dir + 1) % 4 end
+				N.things[i] = u
+			end
+		end
+		if L.lanes then
+			N.lanes = {}
+			for k, v in pairs(L.lanes) do
+				local x, y = k:match('^(-?%d+),(-?%d+)$')
+				N.lanes[P(tonumber(y), L.w - 1 - tonumber(x)).k] = v
+			end
+		end
+		if L.window then
+			local r = L.window
+			N.window = { r[2], L.w - r[3], r[4], L.w - r[1] }
+		end
+		if L.period then
+			-- a point of the tile grid (X, Y) goes to (Y, w - X), a vector (u, v) to (v, -u)
+			local p = copy(L.period)
+			p.cuts = {}
+			for i, c in ipairs(L.period.cuts) do p.cuts[i] = { c[2], L.w - c[1], c[4], L.w - c[3] } end
+			p.side = { L.period.side[2], -L.period.side[1] }
+			N.period = p
+		end
+		N.production = L.production
 		L = N
 	end
 	return L
@@ -301,23 +356,93 @@ M.blueprints_in = blueprints_in
 
 local KINDS = { { 'underground-belt', 'underground_belt' }, { 'transport-belt', 'belt' }, { 'splitter', 'splitter' } }
 
--- Directions: Factorio 1.1 counts 8 (north 0, east 2, south 4, west 6), Factorio 2.0
--- counts 16 (north 0, east 4, south 8, west 12).  "version" holds the game version with the
--- major number in its highest 16 bits; numbering (8 or 16) overrides it.  A splitter
--- filter is a string in 1.1 and { name, quality, comparator } in 2.0.
-function M.blueprint_layout(bp, numbering)
-	local version = bp.version
-	local major = math.type(version) == 'integer' and (version >> 48) or nil
-	if not numbering then
-		numbering = (major and major >= 2) and 16 or 8
-		if not major then
-			for _, e in ipairs(bp.entities or {}) do
-				if (e.direction or 0) > 7 then numbering = 16 end
+-- The entities of production layouts besides belts: crafting machines, beacons, inserters and
+-- electric poles, with their size in tiles (all square).  An inserter's reach is 2 for the
+-- long-handed one.
+local MACHINE_SIZE = {
+	['assembling-machine-1'] = 3, ['assembling-machine-2'] = 3, ['assembling-machine-3'] = 3,
+	['stone-furnace'] = 2, ['steel-furnace'] = 2, ['electric-furnace'] = 3,
+	['chemical-plant'] = 3, ['centrifuge'] = 3, ['lab'] = 3, ['oil-refinery'] = 5, ['rocket-silo'] = 9,
+	['biochamber'] = 3, ['foundry'] = 5, ['electromagnetic-plant'] = 4, ['cryogenic-plant'] = 5,
+}
+local POLE_SIZE = { ['small-electric-pole'] = 1, ['medium-electric-pole'] = 1, ['big-electric-pole'] = 2, ['substation'] = 2 }
+
+-- kind, size, reach of an entity name that is not a belt, or nil.
+local function thing_kind(name)
+	if MACHINE_SIZE[name] then return 'machine', MACHINE_SIZE[name] end
+	if name == 'beacon' then return 'beacon', 3 end
+	if POLE_SIZE[name] then return 'pole', POLE_SIZE[name] end
+	if name == 'inserter' or name:match('%-inserter$') then
+		return 'inserter', 1, name == 'long-handed-inserter' and 2 or 1
+	end
+	return nil
+end
+M.thing_kind = thing_kind
+
+-- The modules of a blueprint entity's "items": in 1.1 { [name] = count }, in 2.0 a list of
+-- { id = { name }, items = { in_inventory = { ... } } }, one inventory slot per module.
+-- Other items (fuel, for instance) are not modules and are left out.
+local function modules_of(items)
+	local out = {}
+	if type(items) ~= 'table' then return out end
+	if items[1] ~= nil then
+		for _, it in ipairs(items) do
+			local name = (type(it.id) == 'table' and it.id.name) or it.name
+			local slots = type(it.items) == 'table' and type(it.items.in_inventory) == 'table' and #it.items.in_inventory or nil
+			local n = math.tointeger(slots or it.count or 1) or 1
+			if type(name) == 'string' and name:find('module', 1, true) then
+				for _ = 1, n do out[#out + 1] = name end
+			end
+		end
+	else
+		local names = {}
+		for name in pairs(items) do names[#names + 1] = name end
+		table.sort(names)
+		for _, name in ipairs(names) do
+			if name:find('module', 1, true) then
+				for _ = 1, math.tointeger(items[name]) or 1 do out[#out + 1] = name end
 			end
 		end
 	end
+	return out
+end
+
+-- The items an inserter's filters let through: a whitelist that is in use.  In 1.1 the filter
+-- inserters always use theirs; in 2.0 use_filters says so, and filter_mode may make it a blacklist.
+local function inserter_filters(e)
+	local out = {}
+	if type(e.filters) ~= 'table' or e.use_filters == false or e.filter_mode == 'blacklist' then return out end
+	local list = {}
+	for i, f in ipairs(e.filters) do list[#list + 1] = { index = (type(f) == 'table' and f.index) or i, name = type(f) == 'table' and f.name or f } end
+	table.sort(list, function(a, b) return (tonumber(a.index) or 0) < (tonumber(b.index) or 0) end)
+	for _, f in ipairs(list) do
+		if type(f.name) == 'string' and f.name ~= '' then out[#out + 1] = f.name end
+	end
+	return out
+end
+
+-- Directions: Factorio 1.1 counts 8 (north 0, east 2, south 4, west 6), Factorio 2.0
+-- counts 16 (north 0, east 4, south 8, west 12).  "version" holds the game version with the
+-- major number in its highest 16 bits and the minor in the next 16; 2.0 was numbered 1.2
+-- before its release, and its blueprints count 16 too.  A direction above 7 also means 16.
+-- numbering (8 or 16) overrides all this.  A splitter filter is a string in 1.1 and
+-- { name, quality, comparator } in 2.0.
+--
+-- Machines, beacons, inserters and poles become the layout's things.  An inserter's direction
+-- in a blueprint points to where it picks up (the prototypes place the pickup north of an
+-- inserter facing north), so items move the opposite way.
+function M.blueprint_layout(bp, numbering)
+	local version = bp.version
+	local major = math.type(version) == 'integer' and (version >> 48) or nil
+	local minor = major and ((version >> 32) & 0xffff) or nil
+	if not numbering then
+		numbering = (major and (major >= 2 or (major == 1 and minor >= 2))) and 16 or 8
+		for _, e in ipairs(bp.entities or {}) do
+			if (tonumber(e.direction) or 0) > 7 then numbering = 16 end
+		end
+	end
 	local step = numbering // 4
-	local list, skipped = {}, {}
+	local list, skipped, things = {}, {}, {}
 	for _, e in ipairs(bp.entities or {}) do
 		local name, kind, suffix = e.name or '', nil, nil
 		for _, ks in ipairs(KINDS) do
@@ -327,7 +452,22 @@ function M.blueprint_layout(bp, numbering)
 			end
 		end
 		local raw = math.tointeger(e.direction or 0) or 0
-		if kind == nil or raw % step ~= 0 then
+		local tk, size, reach = nil, nil, nil
+		if kind == nil then tk, size, reach = thing_kind(name) end
+		if tk and type(e.position) == 'table' and (tk ~= 'inserter' or raw % step == 0) then
+			local t = { kind = tk, name = name, w = size, h = size, reach = reach,
+				x = math.floor(e.position.x - size / 2 + 0.5), y = math.floor(e.position.y - size / 2 + 0.5) }
+			if tk == 'inserter' then
+				t.dir = (({ [0] = 1, 0, 3, 2 })[(raw // step) % 4] + 2) % 4
+				local f = inserter_filters(e)
+				if #f > 0 then t.filters = f end
+			elseif tk == 'machine' or tk == 'beacon' then
+				local m = modules_of(e.items)
+				if #m > 0 then t.modules = m end
+				if tk == 'machine' and type(e.recipe) == 'string' and e.recipe ~= '' then t.recipe = e.recipe end
+			end
+			things[#things + 1] = t
+		elseif kind == nil or raw % step ~= 0 then
 			skipped[#skipped + 1] = name
 		else
 			local tier = PREFIX[name:sub(1, #name - #suffix)]
@@ -362,10 +502,182 @@ function M.blueprint_layout(bp, numbering)
 			end
 		end
 	end
-	local L = from_cells(list)
+	local L = from_cells(list, things)
 	L.numbering, L.skipped, L.label = numbering, skipped, bp.label
+	if L.things then L.production = true end
 	if major then
 		L.version = string.format('%d.%d.%d', version >> 48, (version >> 32) & 0xffff, (version >> 16) & 0xffff)
+	end
+	return L
+end
+
+-- ------------------------------------------------------------------ production layout files
+-- A JSON object with a list "entities", each with the game's "name" and the column "x" and row
+-- "y" of its top left tile (x to the right, y down); "dir" (N, E, S, W) is the way a belt runs or
+-- an inserter moves items.  Optional: "size" [w, h], the layout's frame; "repeat" {"rows": p},
+-- the layout repeats downward every p rows, and opts.periods periods (2 by default) are drawn.
+-- Belts and underground belts may name the item on each lane ("left", "right": as seen going the
+-- belt's way); machines take "recipe", "modules" and "note", beacons "modules" and "note",
+-- inserters "filter" (a name or a list).  An entity beltmap does not know is drawn as a box when
+-- it has a "size", and left out otherwise.
+
+local COMPASS = { N = 1, E = 0, S = 3, W = 2, north = 1, east = 0, south = 3, west = 2 }
+
+function M.entities_layout(obj, opts)
+	opts = opts or {}
+	if type(obj.entities) ~= 'table' then fail('a layout file needs a list "entities"') end
+	local function where(i, e) return 'entity ' .. i .. ' (' .. tostring(e.name) .. ')' end
+	local function int(v, what)
+		local n = math.tointeger(tonumber(v))
+		if n == nil then fail(what) end
+		return n
+	end
+	local function item_list(v)
+		if type(v) == 'string' then return v ~= '' and { v } or nil end
+		if type(v) == 'table' and #v > 0 then
+			local out = {}
+			for _, s in ipairs(v) do out[#out + 1] = tostring(s) end
+			return out
+		end
+		return nil
+	end
+	local belts, things, lanes, skipped = {}, {}, {}, {}
+	local ux0, uy0, ux1, uy1 = math.huge, math.huge, -math.huge, -math.huge
+	local function extend(x, y, w, h)
+		ux0, uy0 = math.min(ux0, x), math.min(uy0, y)
+		ux1, uy1 = math.max(ux1, x + w), math.max(uy1, y + h)
+	end
+	for i, e in ipairs(obj.entities) do
+		if type(e) ~= 'table' or type(e.name) ~= 'string' then fail('entity ' .. i .. ' has no "name"') end
+		local name = e.name
+		local x = int(e.x, where(i, e) .. ' has no column "x"')
+		local y = int(e.y, where(i, e) .. ' has no row "y"')
+		local d
+		if e.dir ~= nil then
+			d = COMPASS[tostring(e.dir)]
+			if d == nil then fail(where(i, e) .. ': "dir" is N, E, S or W, not ' .. tostring(e.dir)) end
+		end
+		local kind, suffix
+		for _, ks in ipairs(KINDS) do
+			if name == ks[1] or name:sub(-#ks[1] - 1) == '-' .. ks[1] then
+				kind, suffix = ks[2], ks[1]
+				break
+			end
+		end
+		if kind then
+			if d == nil then fail(where(i, e) .. ' needs "dir"') end
+			local tier = PREFIX[name:sub(1, #name - #suffix)]
+			local lane = { left = item_list(e.left), right = item_list(e.right) }
+			lane.left, lane.right = lane.left and lane.left[1], lane.right and lane.right[1]
+			if kind == 'belt' then
+				belts[#belts + 1] = { x, y, { type = 'belt', output_direction = d, tier = tier }, lane }
+				extend(x, y, 1, 1)
+			elseif kind == 'underground_belt' then
+				if e.type ~= nil and e.type ~= 'input' and e.type ~= 'output' then fail(where(i, e) .. ': "type" is input or output') end
+				belts[#belts + 1] = { x, y, { type = 'underground_belt', direction = d, is_input = (e.type or 'input') == 'input', tier = tier }, lane }
+				extend(x, y, 1, 1)
+			else
+				-- two tiles across the splitter's direction, x, y the top left one; the head is the
+				-- one whose partner lies to its left
+				local across = (d % 2 == 0) and { 0, 1 } or { 1, 0 }
+				local a, b = { x, y }, { x + across[1], y + across[2] }
+				local left = VEC[(d + 1) % 4]
+				local head, other = a, b
+				if not (a[1] + left[1] == b[1] and a[2] + left[2] == b[2]) then head, other = b, a end
+				local t = { type = 'splitter', direction = d, is_head = true, tier = tier }
+				for _, key in ipairs({ 'input_priority', 'output_priority' }) do
+					if e[key] ~= nil then
+						if e[key] ~= 'left' and e[key] ~= 'right' then fail(where(i, e) .. ': "' .. key .. '" is left or right') end
+						t[key] = e[key]
+					end
+				end
+				if type(e.filter) == 'string' and e.filter ~= '' then t.filter = e.filter end
+				belts[#belts + 1] = { head[1], head[2], t }
+				belts[#belts + 1] = { other[1], other[2], { type = 'splitter', direction = d, is_head = false, tier = tier } }
+				extend(x, y, 1 + across[1], 1 + across[2])
+			end
+		else
+			local tk, size, reach = thing_kind(name)
+			local w, h = size, size
+			if type(e.size) == 'table' then
+				w = int(e.size[1], where(i, e) .. ': "size" is [width, height]')
+				h = int(e.size[2], where(i, e) .. ': "size" is [width, height]')
+				tk = tk or 'box'
+			end
+			if not tk then
+				skipped[#skipped + 1] = name
+			else
+				local t = { kind = tk, name = name, x = x, y = y, w = w, h = h, reach = reach }
+				if tk == 'inserter' then
+					if d == nil then fail(where(i, e) .. ' needs "dir", the way it moves items') end
+					t.dir = d
+					t.filters = item_list(e.filter)
+				end
+				if tk == 'machine' and type(e.recipe) == 'string' and e.recipe ~= '' then t.recipe = e.recipe end
+				if tk == 'machine' or tk == 'beacon' then t.modules = item_list(e.modules) end
+				if e.note ~= nil and tostring(e.note) ~= '' then t.note = tostring(e.note) end
+				things[#things + 1] = t
+				extend(x, y, w, h)
+			end
+		end
+	end
+	if ux0 == math.huge then fail('the layout file holds no entity beltmap draws') end
+	local W, H
+	local rep = obj['repeat']
+	local period
+	if rep ~= nil then
+		period = type(rep) == 'table' and math.tointeger(tonumber(rep.rows)) or nil
+		if not period or period < 1 then fail('"repeat" is {"rows": p}, p a whole number of rows') end
+	end
+	local dx, dy = 0, 0
+	if type(obj.size) == 'table' then
+		W = int(obj.size[1], '"size" is [width, height]')
+		H = int(obj.size[2], '"size" is [width, height]')
+	else
+		dx = ux0
+		if not period then dy = uy0 end
+		W, H = ux1 - ux0, uy1 - uy0
+	end
+	local n = 1
+	if period then
+		n = math.tointeger(tonumber(opts.periods or 2))
+		if not n or n < 1 then fail('periods is a whole number from 1') end
+		H = n * period
+	end
+	-- the belts of every period drawn; the other entities of every period that reaches into the
+	-- window, the periods before and after included (a machine may reach past the period's last row)
+	local list, all = {}, {}
+	for c = 0, n - 1 do
+		local off = c * (period or 0)
+		for _, b in ipairs(belts) do
+			local t = (c == 0) and b[3] or copy(b[3])
+			local x, y = b[1] - dx, b[2] - dy + off
+			list[#list + 1] = { x, y, t }
+			if b[4] and (b[4].left or b[4].right) then lanes[P(x, y).k] = b[4] end
+		end
+	end
+	local wx0, wx1 = math.min(0, ux0 - dx), math.max(W, ux1 - dx)
+	for c = (period and -1 or 0), (period and n or 0) do
+		local off = c * (period or 0)
+		for _, t in ipairs(things) do
+			local u = copy(t)
+			u.x, u.y, u.copy = t.x - dx, t.y - dy + off, c
+			if not period or (u.y < H and u.y + u.h > 0) then
+				if period and (u.y < 0 or u.y + u.h > H) then u.clip = true end
+				all[#all + 1] = u
+			end
+		end
+	end
+	local L = place_cells(list, 0, 0, W, H)
+	L.things = all
+	L.production = true
+	if next(lanes) then L.lanes = lanes end
+	L.skipped = skipped
+	if period then
+		L.window = { wx0, 0, wx1, H }
+		local cuts = {}
+		for c = 0, n do cuts[#cuts + 1] = { wx0, c * period, wx1, c * period } end
+		L.period = { size = period, count = n, cuts = cuts, side = { 1, 0 } }
 	end
 	return L
 end
@@ -1446,6 +1758,8 @@ function M.prepare(L, opts)
 	-- The industrial theme always shows the tier; elsewhere only when a tier is given or mixed.
 	if trim == nil or trim == 'auto' then trim = (opts.tier ~= nil) or #tiers_of(L) > 1 or opts.theme == 'industrial' end
 	local state = { L = L, tr = tr, opts = opts, trim = trim }
+	-- A production layout's belts end at machines, not at the edge of a balancer: no shaded ends.
+	if L.production and opts.ends == nil then opts.ends = false end
 	if opts.focus or opts.step then
 		opts.mix = (opts.mix == 'bands' or opts.mix == 'strict' or opts.mix == 'check') and opts.mix or 'blend'
 	end
@@ -1586,6 +1900,19 @@ function M.tikz(state)
 		end
 	end
 	local flow = tr.flow
+	-- A production layout: its other entities may lie outside the belts' frame, so the grid and
+	-- the frame cover all of them (or the window of a repeating layout).
+	local prod = state.L.production and M.production_prep(state) or nil
+	local ext = prod and prod.extent
+	local function box(style, kind)
+		if ext then
+			return string.format('\\path[%s] (%s,%s) %s (%s,%s);', style, num(ext[1]), num(-ext[2]), kind, num(ext[3]), num(-ext[4]))
+		end
+		return string.format('\\path[%s] (0,0) %s (%d,%d);', style, kind, tr.w, -tr.h)
+	end
+	if prod then
+		for _, l in ipairs(prod.defs) do w(l) end
+	end
 	-- The inside of the layout: the tiles between the entry and exit lines, which the search
 	-- records count as its size.  Major lines, rulers and dimensions count from its corner.
 	local gx0, gx1, gy0, gy1 = 0, tr.w, 0, tr.h
@@ -1595,7 +1922,7 @@ function M.tikz(state)
 	local level = opts.grid_level or 'normal'
 	local GRID_STYLE = { faint = 'bm grid, bm grid faint', normal = 'bm grid', strong = 'bm grid strong' }
 	if opts.grid ~= false and level ~= 'strong' then
-		w(string.format('\\path[%s] (0,0) grid[step=1] (%d,%d);', GRID_STYLE[level] or 'bm grid', tr.w, -tr.h))
+		w(box(GRID_STYLE[level] or 'bm grid', 'grid[step=1]'))
 	end
 	if flow ~= nil and opts.ends ~= false then
 		for _, last in ipairs({ false, true }) do
@@ -1610,7 +1937,7 @@ function M.tikz(state)
 	end
 	-- A strong grid goes over the entry and exit lines too, so every tile can be counted.
 	if opts.grid ~= false and level == 'strong' then
-		w(string.format('\\path[bm grid strong] (0,0) grid[step=1] (%d,%d);', tr.w, -tr.h))
+		w(box('bm grid strong', 'grid[step=1]'))
 	end
 	local major = opts.grid_major
 	if major and major > 0 then
@@ -1622,7 +1949,7 @@ function M.tikz(state)
 		end
 	end
 	if opts.grid ~= false or (flow ~= nil and opts.ends ~= false) then
-		w(string.format('\\path[bm frame] (0,0) rectangle (%d,%d);', tr.w, -tr.h))
+		w(box('bm frame', 'rectangle'))
 	end
 	-- Rulers: the columns of the inside numbered along the top, its rows down the left, every
 	-- opts.rulers-th tile and the first; pushed past the input labels when those are on the left.
@@ -1654,6 +1981,7 @@ function M.tikz(state)
 			end
 		end
 	end
+	local lane_of = prod and prod.lanes_on and state.L.lanes or nil
 
 	-- Tunnels under everything; two tunnels along one line side by side.
 	local spans = {}
@@ -1695,12 +2023,48 @@ function M.tikz(state)
 			for jj, c in ipairs(tr.segs[k].tiles) do if c.k == a.k then j = jj end end
 			tcol = piece_color(k, j and mix.piece_at[k][j] or mix.first[k])
 		end
-		w(string.format('\\path[bm tunnel=%s] %s -- %s;', tcol, pt(at(a, d, HOOD_END, off)), pt(at(b, d, -HOOD_END, off))))
+		local ln = lane_of and lane_of[a.k]
+		if lane_of and not (ln and (ln.left or ln.right)) then tcol = 'bm-idle' end
+		if ln and (ln.left or ln.right) then
+			-- the lanes of a production layout: half a chevron on each side, in its item's color
+			for _, side in ipairs({ { 'left', 1 }, { 'right', -1 } }) do
+				local item = ln[side[1]]
+				if item then
+					w(string.format('\\path[bm tunnel lane={%d}{%s}] %s -- %s;', side[2], prod.color[item], pt(at(a, d, HOOD_END, off)), pt(at(b, d, -HOOD_END, off))))
+				end
+			end
+		else
+			w(string.format('\\path[bm tunnel=%s] %s -- %s;', tcol, pt(at(a, d, HOOD_END, off)), pt(at(b, d, -HOOD_END, off))))
+		end
 	end
+	-- Production layouts: machines, beacons and boxes over the tunnels (which pass under them)
+	-- and under the belts.
+	if prod then M.production_under(state, prod, w) end
 
 	-- Belts: one path per piece of belt, broken where it goes underground.
 	local heads, lines_all = {}, {}
 	local net = (mix or state.tp) and M.network(state) or nil
+	-- Production layouts: each lane in its item's color, in runs of tiles that carry one item.
+	local runs, open = {}, {}
+	local function lane_close(side)
+		if open[side] and #open[side].pts > 1 then runs[#runs + 1] = open[side] end
+		open[side] = nil
+	end
+	local function lane_put(c, pts, before, after)
+		for side, key in ipairs({ 'left', 'right' }) do
+			local item = (lane_of[c.k] or {})[key]
+			if before or not item or (open[side] and open[side].item ~= item) then lane_close(side) end
+			if item then
+				open[side] = open[side] or { side = side, item = item, pts = {} }
+				local list = open[side].pts
+				for _, p in ipairs(pts) do
+					local q = list[#list]
+					if not q or math.abs(q[1] - p[1]) + math.abs(q[2] - p[2]) > 1e-6 then list[#list + 1] = p end
+				end
+			end
+			if after then lane_close(side) end
+		end
+	end
 	for k, seg in ipairs(tr.segs) do
 		local lines, cur = {}, {}
 		local curp = net and net.first[k] or 0
@@ -1734,6 +2098,9 @@ function M.tikz(state)
 				if i ~= o then put(at(c, o, 0)) end
 				put(at(c, o, 0.5))
 				heads[#heads + 1] = { at(c, o, 0.25), o }
+				if lane_of then
+					lane_put(c, (i ~= o) and { at(c, i, -0.5), at(c, o, 0), at(c, o, 0.5) } or { at(c, i, -0.5), at(c, o, 0.5) })
+				end
 			else
 				local d = t.direction
 				if t.is_input then
@@ -1741,14 +2108,17 @@ function M.tikz(state)
 					put(at(c, d, -HOOD_MOUTH + UNDER))
 					flush()
 					cur = {}
+					if lane_of then lane_put(c, { at(c, d, -0.5), at(c, d, -HOOD_MOUTH + UNDER) }, false, true) end
 				else
 					flush()
 					cur = {}
 					put(at(c, d, HOOD_MOUTH - UNDER))
 					put(at(c, d, 0.5))
+					if lane_of then lane_put(c, { at(c, d, HOOD_MOUTH - UNDER), at(c, d, 0.5) }, true) end
 				end
 			end
 		end
+		if lane_of then lane_close(1); lane_close(2) end
 		if e[1] == 'splitter' then
 			local d = cell[e[2].k].direction
 			put(at(e[2], d, -0.5))
@@ -1792,7 +2162,7 @@ function M.tikz(state)
 	end
 	local delta = (BAND_W[opts.theme or 'schematic'] or 0.46) / 4
 	for _, ln in ipairs(lines_all) do
-		local col = piece_color(ln.k, ln.p)
+		local col = lane_of and 'bm-idle' or piece_color(ln.k, ln.p)
 		local lanes = opts.lanes and (', bm lanes=' .. col) or ''
 		w(string.format('\\path[bm belt=%s%s] %s;', col, lanes, ln.path))
 		if mix and opts.lanemix then
@@ -1808,6 +2178,9 @@ function M.tikz(state)
 		elseif mix and opts.mix == 'bands' and mix.comp[ln.p] then
 			bands(mix.comp[ln.p], ln.path, 1)
 		end
+	end
+	for _, r in ipairs(runs) do
+		w(string.format('\\path[bm band={%s}{0.5}] %s;', prod.color[r.item], path_of(offset(r.pts, (r.side == 1) and delta or -delta))))
 	end
 	if opts.heads ~= false then
 		for _, hd in ipairs(heads) do
@@ -1854,6 +2227,11 @@ function M.tikz(state)
 				w(string.format('\\path[bm diff removed] (%d,%d) rectangle (%d,%d);', d[1], -d[2], d[1] + 1, -(d[2] + 1)))
 			end
 		end
+	end
+	if prod then
+		M.production_over(state, prod, w)
+		M.production_period(state, w)
+		M.production_legend(state, prod, w)
 	end
 
 	-- Labels beside the entry and exit lines; with focus, the share of that input at each output.
@@ -2126,6 +2504,8 @@ function M.describe(state)
 			n_split, n_split == 1 and '' or 's', D.w, D.w == 1 and '' or 's', #D.loops, #D.loops == 1 and '' or 's')
 	elseif state.opts.view == 'graph' then
 		parts[#parts + 1] = string.format('Splitter graph of a belt layout with %d splitter%s', n_split, n_split == 1 and '' or 's')
+	elseif state.L.production then
+		parts[#parts + 1] = M.production_describe(state)
 	else
 		parts[#parts + 1] = string.format('Belt layout of %d by %d tiles with %d splitter%s and %d underground tunnel%s',
 			tr.w, tr.h, n_split, n_split == 1 and '' or 's', n_tunnel, n_tunnel == 1 and '' or 's')
@@ -2173,6 +2553,7 @@ function M.caption(state)
 	end
 	local net = M.network(state)
 	local parts = {}
+	if state.L.production and state.opts.view ~= 'graph' and state.opts.view ~= 'wires' then return M.production_caption(state) end
 	if net then parts[#parts + 1] = string.format('%d--%d', net.n, net.m) end
 	parts[#parts + 1] = string.format('%d$\\times$%d', w_, h_)
 	parts[#parts + 1] = string.format('%d splitter%s', #tr.splitters, #tr.splitters == 1 and '' or 's')
@@ -2253,6 +2634,11 @@ function M.layout_from_text(text, kind, opts)
 		kind = 'blueprint'
 	end
 	local obj = M.decode_blueprint(text)
+	if obj.entities then
+		local L = M.entities_layout(obj, opts)
+		L.gap = obj.gap
+		return L
+	end
 	if obj.tiles then
 		local L = from_tile_rows(obj.tiles)
 		L.gap = obj.gap
@@ -2371,6 +2757,8 @@ local function tex_options(L)
 	M.icon_opts = { data = topt('factoriodata'), off = (topt('icons') == 'false') }
 	o.icons = not M.icon_opts.off
 	o.ends, o.heads, o.lanes = bool('ends'), bool('heads'), bool('lanes')
+	o.legend, o.notes = bool('legend'), bool('notes')
+	o.item_colors = M.item_colors_opt(topt('itemcolors'))
 	local grid = topt('grid')
 	if grid == 'false' or grid == 'none' then
 		o.grid = false
@@ -2398,6 +2786,7 @@ end
 local function load_opts()
 	local numbering = topt('factorio')
 	return {
+		periods = number('periods', 'periods'),
 		pick = topt('pick'),
 		record = number('record', 'record'),
 		index = number('index', 'index'),
@@ -2524,6 +2913,9 @@ local function finish(getL, alt_override)
 			return { s = s, obj = obj }
 		end)
 		local mode = topt('blueprint')
+		if mode and current.L.production then
+			texio.write_nl('term and log', 'beltmap warning: the blueprint of a production layout holds only its belts')
+		end
 		if okb then
 			bpstring = res.s
 			if mode == 'file' or mode == 'attach' then M.collected[#M.collected + 1] = res.obj end
@@ -2993,6 +3385,414 @@ end
 function M.icon(name, width)
 	M.icon_opts = { data = topt('factoriodata'), off = (topt('icons') == 'false') }
 	tex.sprint(M.icon_tex(name, width ~= '' and width or '1.2em'))
+end
+
+-- ------------------------------------------------------------------ production layouts: drawing
+-- Each item has one color for the whole document (the first item seen takes the first color),
+-- so a recipe, the lanes that carry it and the inserters that move it match from picture to
+-- picture.  The print theme takes grays.  item colors= sets a color by name.
+
+local ITEM_RGB = { { 0, 114, 178 }, { 213, 94, 0 }, { 0, 158, 115 }, { 204, 121, 167 }, { 230, 159, 0 },
+	{ 86, 180, 233 }, { 120, 90, 200 }, { 150, 150, 40 }, { 110, 110, 110 }, { 200, 60, 90 } }
+local ITEM_GRAY = { 40, 150, 95, 200, 65, 175, 120, 225, 30, 140 }
+local MODULE_RGB = { speed = { 40, 110, 215 }, productivity = { 220, 80, 40 }, efficiency = { 50, 160, 70 },
+	effectivity = { 50, 160, 70 }, quality = { 150, 85, 205 } }
+local POLE_KIND = { ['small-electric-pole'] = 'small', ['medium-electric-pole'] = 'medium', ['big-electric-pole'] = 'big', substation = 'substation' }
+
+M.item_slots, M.item_count = {}, 0
+function M.reset_items() M.item_slots, M.item_count = {}, 0 end
+
+local function item_slot(name)
+	local s = M.item_slots[name]
+	if not s then
+		M.item_count = M.item_count + 1
+		s = M.item_count
+		M.item_slots[name] = s
+	end
+	return s
+end
+
+local function lighten(c, f)
+	return { math.floor(c[1] + (255 - c[1]) * f + 0.5), math.floor(c[2] + (255 - c[2]) * f + 0.5), math.floor(c[3] + (255 - c[3]) * f + 0.5) }
+end
+
+local function item_rgb(s, theme)
+	local i, round = (s - 1) % #ITEM_RGB + 1, (s - 1) // #ITEM_RGB
+	local c = ITEM_RGB[i]
+	if theme == 'print' then c = { ITEM_GRAY[i], ITEM_GRAY[i], ITEM_GRAY[i] } end
+	if round > 0 then c = lighten(c, math.min(0.6, 0.3 * round)) end
+	return c
+end
+
+-- A module's color: its family's, lighter for a lower tier.
+local function module_rgb(name, theme)
+	local fam = name:match('^(%a+)')
+	local c = MODULE_RGB[fam] or { 128, 128, 128 }
+	if theme == 'print' then
+		local g = ({ speed = 60, productivity = 120, efficiency = 180, effectivity = 180, quality = 220 })[fam] or 150
+		c = { g, g, g }
+	end
+	local tier = tonumber(name:match('(%d+)$')) or 3
+	return lighten(c, math.max(0, 3 - tier) * 0.28)
+end
+
+-- Text of a name or note for TeX: special characters printed as themselves.
+local TEX_SPECIAL = { ['\\'] = '\\textbackslash{}', ['{'] = '\\{', ['}'] = '\\}', ['$'] = '\\$', ['&'] = '\\&',
+	['#'] = '\\#', ['%'] = '\\%', ['_'] = '\\_', ['~'] = '\\textasciitilde{}', ['^'] = '\\textasciicircum{}' }
+local function tex_text(s)
+	return (tostring(s):gsub('[\\{}$&#%%_~^]', TEX_SPECIAL))
+end
+M.tex_text = tex_text
+
+-- iron-gear-wheel -> iron gear wheel
+local function pretty(name)
+	return tex_text((name:gsub('[%-_]', ' ')))
+end
+
+-- item colors={iron-plate=blue!60, ...}: name -> TeX color.
+local function item_colors_opt(s)
+	if not s then return nil end
+	local out = {}
+	for _, kv in ipairs(split_list(s)) do
+		local k, v = kv:match('^%s*([^=]-)%s*=%s*(.-)%s*$')
+		if k and k ~= '' and v ~= '' then out[k] = v end
+	end
+	return out
+end
+M.item_colors_opt = item_colors_opt
+
+-- The tile keys covered by a thing.
+local function tiles_of(t)
+	local out = {}
+	for x = t.x, t.x + t.w - 1 do
+		for y = t.y, t.y + t.h - 1 do out[#out + 1] = P(x, y).k end
+	end
+	return out
+end
+
+-- What an inserter without a filter moves, when the layout tells: the recipe of the machine it
+-- takes from, or the item of the belt it takes from when that belt's lanes carry one item.
+local function inserter_item(L, t, at_tile)
+	if t.filters then return t.filters[1] end
+	local v = VEC[t.dir]
+	local r = t.reach or 1
+	local k = P(t.x - r * v[1], t.y - r * v[2]).k
+	local src = at_tile[k]
+	if src then return src.recipe end
+	local ln = L.lanes and L.lanes[k]
+	if ln then
+		local a, b = ln.left, ln.right
+		if a and b and a ~= b then return nil end
+		return a or b
+	end
+	return nil
+end
+
+-- The extent of a production layout's picture: the belts' frame and every entity, or the window
+-- of a repeating layout; { x0, y0, x1, y1 } in tiles.
+local function production_extent(L, tr)
+	if L.window then return { L.window[1], L.window[2], L.window[3], L.window[4] } end
+	local ext = { 0, 0, tr.w, tr.h }
+	for _, t in ipairs(L.things or {}) do
+		ext[1], ext[2] = math.min(ext[1], t.x), math.min(ext[2], t.y)
+		ext[3], ext[4] = math.max(ext[3], t.x + t.w), math.max(ext[4], t.y + t.h)
+	end
+	return ext
+end
+
+-- What M.tikz needs for a production layout: the extent of the picture, the color definitions,
+-- and the items and modules for the legend.
+function M.production_prep(state)
+	local L, tr, opts = state.L, state.tr, state.opts
+	local things = L.things or {}
+	local ext = production_extent(L, tr)
+	local at_tile = {}
+	for _, t in ipairs(things) do
+		if t.kind == 'machine' or t.kind == 'box' then
+			for _, k in ipairs(tiles_of(t)) do at_tile[k] = t end
+		end
+	end
+	local used, mods = {}, {}
+	local function use(name) if name then used[name] = true end end
+	local inserter_items = {}
+	for _, t in ipairs(things) do
+		if t.kind == 'machine' then use(t.recipe) end
+		if t.kind == 'inserter' then
+			local it = inserter_item(L, t, at_tile)
+			inserter_items[t] = it
+			use(it)
+		end
+		for _, m in ipairs(t.modules or {}) do mods[m] = true end
+	end
+	-- the lanes of the belts drawn
+	local lanes_on = L.lanes ~= nil and not state.mix
+	if L.lanes then
+		for k, ln in pairs(L.lanes) do
+			if tr.cell[k] then use(ln.left); use(ln.right) end
+		end
+	end
+	local over = opts.item_colors or {}
+	local items = {}
+	for name in pairs(used) do items[#items + 1] = name end
+	-- slots in the order a reader meets them: by name, so a document's colors do not depend on
+	-- the order of a table
+	table.sort(items)
+	local defs, color = {}, {}
+	for _, name in ipairs(items) do
+		local s = item_slot(name)
+		color[name] = 'bmx' .. s
+		if over[name] then
+			defs[#defs + 1] = string.format('\\colorlet{bmx%d}{%s}', s, over[name])
+		else
+			local c = item_rgb(s, opts.theme)
+			defs[#defs + 1] = string.format('\\definecolor{bmx%d}{RGB}{%d,%d,%d}', s, c[1], c[2], c[3])
+		end
+	end
+	local mlist = {}
+	for m in pairs(mods) do mlist[#mlist + 1] = m end
+	table.sort(mlist)
+	local mcolor = {}
+	for i, m in ipairs(mlist) do
+		local c = module_rgb(m, opts.theme)
+		mcolor[m] = 'bmm' .. (i - 1)
+		defs[#defs + 1] = string.format('\\definecolor{bmm%d}{RGB}{%d,%d,%d}', i - 1, c[1], c[2], c[3])
+	end
+	return { extent = ext, defs = defs, items = items, color = color, modules = mlist, mcolor = mcolor,
+		inserter_item = inserter_items, lanes_on = lanes_on }
+end
+
+local function rect(x0, y0, x1, y1)
+	return string.format('(%s,%s) rectangle (%s,%s)', num(x0), num(-y0), num(x1), num(-y1))
+end
+
+-- The mark on a recipe plate or in the legend: the game's icon, or the item's initials.
+local function plate_mark(state, name, width)
+	if state.opts.icons ~= false and M.icon_opts then
+		local icon = M.icon_tex(name, width, true)
+		if icon then return icon, true end
+	end
+	return initials(name), false
+end
+
+local function clip_scope(state, w)
+	local win = state.L.window
+	if not win then return function() end end
+	w('\\begin{scope}')
+	w(string.format('\\clip %s;', rect(win[1], win[2], win[3], win[4])))
+	return function() w('\\end{scope}') end
+end
+
+-- Beacons, boxes and machines: under the belts.
+function M.production_under(state, prod, w)
+	local opts = state.opts
+	local close = clip_scope(state, w)
+	local ORDER = { beacon = 1, box = 2, machine = 3 }
+	local list = {}
+	for _, t in ipairs(state.L.things or {}) do
+		if ORDER[t.kind] then list[#list + 1] = t end
+	end
+	table.sort(list, function(a, b)
+		if ORDER[a.kind] ~= ORDER[b.kind] then return ORDER[a.kind] < ORDER[b.kind] end
+		if a.y ~= b.y then return a.y < b.y end
+		return a.x < b.x
+	end)
+	local function modules(t, size, y)
+		local m = t.modules
+		if not m or #m == 0 then return end
+		local gap = 0.08
+		local s = math.min(size, (t.w - 0.5 - gap * (#m - 1)) / #m)
+		local x = t.x + (t.w - (#m * s + (#m - 1) * gap)) / 2
+		for _, name in ipairs(m) do
+			w(string.format('\\path[bm module=%s] %s;', prod.mcolor[name], rect(x, y - s / 2, x + s, y + s / 2)))
+			x = x + s + gap
+		end
+	end
+	for _, t in ipairs(list) do
+		local cx, cy, side = t.x + t.w / 2, t.y + t.h / 2, math.min(t.w, t.h)
+		if t.kind == 'beacon' then
+			w(string.format('\\path[bm beacon] %s;', rect(t.x + 0.1, t.y + 0.1, t.x + t.w - 0.1, t.y + t.h - 0.1)))
+			w(string.format('\\path[bm beacon mark] (%s,%s) circle[radius=%s];', num(cx), num(-cy), num(side * 0.16)))
+			modules(t, 0.3, t.y + t.h - 0.38)
+		elseif t.kind == 'box' then
+			w(string.format('\\path[bm box] %s;', rect(t.x + 0.1, t.y + 0.1, t.x + t.w - 0.1, t.y + t.h - 0.1)))
+			w(string.format('\\node[bm note, align=center] at (%s,%s) {%s};', num(cx), num(-cy), pretty(t.name)))
+		else
+			local style = t.name:find('furnace', 1, true) and 'bm machine, bm furnace' or 'bm machine'
+			w(string.format('\\path[%s] %s;', style, rect(t.x + 0.08, t.y + 0.08, t.x + t.w - 0.08, t.y + t.h - 0.08)))
+			if t.recipe then
+				local p = side * 0.42
+				local col = prod.color[t.recipe]
+				local mark, icon = plate_mark(state, t.recipe, num(p * 0.86) .. '\\bmunit')
+				if icon then
+					w(string.format('\\path[bm plate={%s!30!bm-p-fill}, draw=%s, line width=0.06\\bmunit] %s;', col, col, rect(cx - p / 2, cy - p / 2, cx + p / 2, cy + p / 2)))
+					w(string.format('\\node[bm plate icon] at (%s,%s) {%s};', num(cx), num(-cy), mark))
+				else
+					w(string.format('\\path[bm plate=%s] %s;', col, rect(cx - p / 2, cy - p / 2, cx + p / 2, cy + p / 2)))
+					w(string.format('\\node[bm plate text] at (%s,%s) {\\BeltmapInk{%s}{%s}};', num(cx), num(-cy), col, mark))
+				end
+			end
+			modules(t, 0.36, t.y + t.h - 0.42)
+		end
+		if t.note and opts.notes ~= false then
+			-- one node a line (see production_period)
+			local i = 0
+			for line in (t.note .. '\n'):gmatch('([^\n]*)\n') do
+				w(string.format('\\node[bm note, anchor=north] at (%s,%s) {%s};', num(cx), num(-(t.y + 0.2 + 0.46 * i)), tex_text(line)))
+				i = i + 1
+			end
+		end
+	end
+	close()
+end
+
+-- Poles and inserters: over the belts.
+function M.production_over(state, prod, w)
+	local close = clip_scope(state, w)
+	for _, t in ipairs(state.L.things or {}) do
+		if t.kind == 'pole' then
+			w(string.format('\\pic at (%s,%s) {bm pole=%s};', num(t.x + t.w / 2), num(-(t.y + t.h / 2)), POLE_KIND[t.name] or 'medium'))
+		end
+	end
+	for _, t in ipairs(state.L.things or {}) do
+		if t.kind == 'inserter' then
+			local o = { DIRNAME[t.dir] }
+			local it = prod.inserter_item[t]
+			if it then o[#o + 1] = 'item=' .. prod.color[it] end
+			if (t.reach or 1) > 1 then o[#o + 1] = 'long' end
+			w(string.format('\\pic at (%s,%s) {bm inserter={%s}};', num(t.x + 0.5), num(-(t.y + 0.5)), table.concat(o, ', ')))
+		end
+	end
+	close()
+end
+
+-- A repeating layout: a dashed line where each period starts, and beside the first period a
+-- dimension "repeats every p rows" on the side the layout continues.
+function M.production_period(state, w)
+	local per = state.L.period
+	if not per then return end
+	for _, c in ipairs(per.cuts) do
+		w(string.format('\\path[bm period] (%s,%s) -- (%s,%s);', num(c[1]), num(-c[2]), num(c[3]), num(-c[4])))
+	end
+	local s = per.side
+	local function far(c)
+		local a, b = { c[1], c[2] }, { c[3], c[4] }
+		if a[1] * s[1] + a[2] * s[2] < b[1] * s[1] + b[2] * s[2] then a = b end
+		return { a[1] + 0.7 * s[1], a[2] + 0.7 * s[2] }
+	end
+	local A, B = far(per.cuts[1]), far(per.cuts[2])
+	local rows = per.cuts[1][2] == per.cuts[1][4]
+	w(string.format('\\draw[bm dim] %s -- %s;', pt(A), pt(B)))
+	local mid = { (A[1] + B[1]) / 2 + 0.12 * s[1], (A[2] + B[2]) / 2 + 0.12 * s[2] }
+	-- beside a column of periods the words stand on two lines, so that a short period holds them;
+	-- one node a line, since \\ in a node breaks inside a tagged table
+	if rows then
+		local side = (s[1] > 0) and 'west' or 'east'
+		w(string.format('\\node[bm dim label, anchor=south %s] at %s {repeats every};', side, pt(mid)))
+		w(string.format('\\node[bm dim label, anchor=north %s] at %s {%d rows};', side, pt(mid), per.size))
+	else
+		w(string.format('\\node[bm dim label, anchor=%s] at %s {repeats every %d columns};', (s[2] > 0) and 'north' or 'south', pt(mid), per.size))
+	end
+end
+
+-- The legend under the picture: each item with its plate, then each module.
+function M.production_legend(state, prod, w)
+	if state.opts.legend == false then return end
+	if #prod.items == 0 and #prod.modules == 0 then return end
+	local ext = prod.extent
+	local parts = {}
+	for _, name in ipairs(prod.items) do
+		local mark, icon = plate_mark(state, name, '1.1em')
+		parts[#parts + 1] = string.format('\\BeltmapLegendItem{%s}{%s}{%s}{%s}', prod.color[name], icon and 'icon' or 'text', mark, pretty(name))
+	end
+	for _, m in ipairs(prod.modules) do
+		parts[#parts + 1] = string.format('\\BeltmapLegendModule{%s}{%s}', prod.mcolor[m], pretty(m))
+	end
+	local below = ext[4] + ((state.opts.dimensions and 1.4) or 0.6)
+	local width = math.max(ext[3] - ext[1], 14)
+	w(string.format('\\node[bm legend, anchor=north west, text width=%s\\bmunit] at (%s,%s) {%s};', num(width), num(ext[1]), num(-below),
+		table.concat(parts, '\\BeltmapLegendSep ')))
+end
+
+-- The entities of one period (or of the whole layout), counted by kind, and the recipes made.
+local function production_counts(L)
+	local n, recipes, order = { machine = 0, beacon = 0, inserter = 0, pole = 0, box = 0 }, {}, {}
+	for _, t in ipairs(L.things or {}) do
+		if not t.copy or t.copy == 0 then
+			n[t.kind] = n[t.kind] + 1
+			if t.kind == 'machine' and t.recipe then
+				if not recipes[t.recipe] then order[#order + 1] = t.recipe end
+				recipes[t.recipe] = (recipes[t.recipe] or 0) + 1
+			end
+		end
+	end
+	table.sort(order)
+	return n, recipes, order
+end
+
+local function count(n, one, many)
+	return string.format('%d %s', n, n == 1 and one or many)
+end
+
+-- The size of one period (or of the layout), whether it repeats down rows (or, turned by flow=,
+-- across columns), and a test for a tile of the first period.
+local function period_frame(L, tr)
+	local per, win = L.period, L.window
+	if not per then
+		local ext = production_extent(L, tr)
+		return ext[3] - ext[1], ext[4] - ext[2], true, function() return true end
+	end
+	local c1, c2 = per.cuts[1], per.cuts[2]
+	local rows = c1[2] == c1[4]
+	local a, b
+	if rows then a, b = math.min(c1[2], c2[2]), math.max(c1[2], c2[2]) else a, b = math.min(c1[1], c2[1]), math.max(c1[1], c2[1]) end
+	local function first(x, y)
+		local v = rows and y or x
+		return v >= a and v < b
+	end
+	if rows then return win[3] - win[1], per.size, rows, first end
+	return per.size, win[4] - win[2], rows, first
+end
+
+function M.production_describe(state)
+	local L, tr = state.L, state.tr
+	local n, recipes, order = production_counts(L)
+	local per = L.period
+	local w_, h_, rows, first = period_frame(L, tr)
+	local s = string.format('Production layout of %d by %d tiles', w_, h_)
+	local list = {}
+	if n.machine > 0 then
+		local made = {}
+		for _, r in ipairs(order) do made[#made + 1] = recipes[r] .. ' ' .. r:gsub('[%-_]', ' ') end
+		list[#list + 1] = count(n.machine, 'machine', 'machines') .. (#made > 0 and (' (' .. table.concat(made, ', ') .. ')') or '')
+	end
+	if n.beacon > 0 then list[#list + 1] = count(n.beacon, 'beacon', 'beacons') end
+	if n.inserter > 0 then list[#list + 1] = count(n.inserter, 'inserter', 'inserters') end
+	if n.pole > 0 then list[#list + 1] = count(n.pole, 'electric pole', 'electric poles') end
+	if n.box > 0 then list[#list + 1] = count(n.box, 'other entity', 'other entities') end
+	local cells = 0
+	for _, t in pairs(L.cells) do
+		if first(t.pos.x, t.pos.y) then cells = cells + 1 end
+	end
+	if cells > 0 then list[#list + 1] = count(cells, 'belt tile', 'belt tiles') end
+	if #list > 0 then s = s .. ': ' .. table.concat(list, ', ') end
+	if per then
+		s = s .. string.format('. It repeats every %d %s; %d periods are drawn', per.size, rows and 'rows' or 'columns', per.count)
+	end
+	if L.lanes and not state.mix then s = s .. '. Belt lanes are colored by the item they carry' end
+	return s
+end
+
+function M.production_caption(state)
+	local L, tr = state.L, state.tr
+	local n, recipes, order = production_counts(L)
+	local per = L.period
+	local w_, h_, rows = period_frame(L, tr)
+	local parts = { string.format('%d$\\times$%d', w_, h_) }
+	if n.machine > 0 then parts[#parts + 1] = count(n.machine, 'machine', 'machines') end
+	if n.beacon > 0 then parts[#parts + 1] = count(n.beacon, 'beacon', 'beacons') end
+	if n.inserter > 0 then parts[#parts + 1] = count(n.inserter, 'inserter', 'inserters') end
+	if per then parts[#parts + 1] = string.format('repeats every %d %s', per.size, rows and 'rows' or 'columns') end
+	return table.concat(parts, ' \\textperiodcentered\\ ')
 end
 
 M.TIERS, M.DIRS, M.GLYPHS = TIERS, DIRS, GLYPHS
