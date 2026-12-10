@@ -136,6 +136,20 @@ return {
 		local tr = bm.trace(L, 10)
 		T.eq(#tr.segs, 1, 'the periods join into one belt')
 	end },
+	{ 'repeating layout: rows are taken modulo the period', function()
+		local L = layout([[{"repeat": {"rows": 3}, "entities": [
+			{"name": "transport-belt", "x": 0, "y": 4, "dir": "E"},
+			{"name": "beacon", "x": 1, "y": -3}]}]])
+		T.ok(L.cells['0,1'] and L.cells['0,4'], 'the belt in row 1 of each period')
+		T.eq(L.cells['0,7'], nil)
+		local b = things(L, 'beacon')
+		T.eq(#b, 2)
+		T.eq(b[1].y, 0)
+		T.eq(b[2].y, 3)
+		fails(function()
+			layout('{"repeat": {"rows": 2}, "entities": [{"name": "transport-belt", "x": 0, "y": 0, "dir": "E"}, {"name": "transport-belt", "x": 0, "y": 2, "dir": "E"}]}')
+		end, 'two entities on the tile 0,0')
+	end },
 	{ 'repeating layout: turning it turns the period and the window', function()
 		local L = bm.layout_from_file(T.root .. '/examples/smelting.json', { periods = 2 })
 		local R = bm.rotate(L, 1)

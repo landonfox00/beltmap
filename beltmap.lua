@@ -515,7 +515,8 @@ end
 -- A JSON object with a list "entities", each with the game's "name" and the column "x" and row
 -- "y" of its top left tile (x to the right, y down); "dir" (N, E, S, W) is the way a belt runs or
 -- an inserter moves items.  Optional: "size" [w, h], the layout's frame; "repeat" {"rows": p},
--- the layout repeats downward every p rows, and opts.periods periods (2 by default) are drawn.
+-- the layout repeats downward every p rows (rows are taken modulo p), and opts.periods periods
+-- (2 by default) are drawn.
 -- Belts and underground belts may name the item on each lane ("left", "right": as seen going the
 -- belt's way); machines take "recipe", "modules" and "note", beacons "modules" and "note",
 -- inserters "filter" (a name or a list).  An entity beltmap does not know is drawn as a box when
@@ -647,11 +648,13 @@ function M.entities_layout(obj, opts)
 	-- the belts of every period drawn; the other entities of every period that reaches into the
 	-- window, the periods before and after included (a machine may reach past the period's last row)
 	local list, all = {}, {}
+	-- in a repeating layout a row is taken modulo the period
+	local function row(y) return period and (y % period) or y end
 	for c = 0, n - 1 do
 		local off = c * (period or 0)
 		for _, b in ipairs(belts) do
 			local t = (c == 0) and b[3] or copy(b[3])
-			local x, y = b[1] - dx, b[2] - dy + off
+			local x, y = b[1] - dx, row(b[2] - dy) + off
 			list[#list + 1] = { x, y, t }
 			if b[4] and (b[4].left or b[4].right) then lanes[P(x, y).k] = b[4] end
 		end
@@ -661,7 +664,7 @@ function M.entities_layout(obj, opts)
 		local off = c * (period or 0)
 		for _, t in ipairs(things) do
 			local u = copy(t)
-			u.x, u.y, u.copy = t.x - dx, t.y - dy + off, c
+			u.x, u.y, u.copy = t.x - dx, row(t.y - dy) + off, c
 			if not period or (u.y < H and u.y + u.h > 0) then
 				if period and (u.y < 0 or u.y + u.h > H) then u.clip = true end
 				all[#all + 1] = u
