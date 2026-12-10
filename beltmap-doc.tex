@@ -720,7 +720,12 @@
 
 	The analyses of section~\ref{sec:check} read the belts only: the same belts give the same verdicts with or without machines beside them. The belts of a production layout usually end at machines, so \key{ends} is \key{false} unless given. \cs{beltmapstring} and \key{blueprint} write the belts only, and \key{blueprint} says so in the log.
 
-	The TikZ library draws the entities by hand too: \verb|\pic at (2.5,-0.5) {bm inserter={down, item=red, long}};| places a long-handed inserter, and \verb|\pic {bm pole=substation};| a substation. Machines and beacons are rectangles in the styles \texttt{bm machine} and \texttt{bm beacon}.
+	The TikZ library draws the entities by hand too. In a \texttt{tikzpicture} with the library loaded, these lines place a long-handed inserter that moves red items down and a substation:
+	\begin{Verbatim}
+\pic at (2.5,-0.5) {bm inserter={down, item=red, long}};
+\pic at (4,-1) {bm pole=substation};
+	\end{Verbatim}
+	Machines and beacons are rectangles in the styles \texttt{bm machine} and \texttt{bm beacon}.
 
 	\section{Galleries, animations, and export}
 
