@@ -252,7 +252,7 @@ return {
 	end },
 	{ 'picture: machines, inserters, poles, lanes, tunnels and the legend', function()
 		local s = picture(T.example('circuits.json'))
-		for _, needle in ipairs({ '\\path[bm machine]', '\\BeltmapInk{bmx', '\\path[bm module=bmm',
+		for _, needle in ipairs({ '{bm building={assembling-machine-', '\\BeltmapInk{bmx', '\\path[bm module=bmm',
 			'{bm inserter={down, item=bmx', '{bm inserter={right, item=bmx1}}', '{bm pole=medium}',
 			'\\path[bm band={bmx', '\\path[bm belt=bm-idle]', '\\BeltmapLegendItem{bmx1}{text}{CC}{copper cable}',
 			'\\BeltmapLegendModule{bmm', '{+8\\%}' }) do
@@ -345,6 +345,45 @@ return {
 		local per = bm.layout_from_file(T.root .. '/examples/smelting.json', { periods = 2 })
 		for _, d in pairs(bm.production_docks(per, { per.window[1], per.window[2], per.window[3], per.window[4] })) do
 			T.ok(d.inp ~= 1 and d.inp ~= 3 and d.out ~= 1 and d.out ~= 3, 'nothing across a period edge')
+		end
+	end },
+	{ 'machines of other sizes, and the way a machine faces', function()
+		local L = layout('{"entities": [{"name": "crusher", "x": 0, "y": 0}, {"name": "recycler", "x": 3, "y": 0, "dir": "E"},' ..
+			' {"name": "assembling-machine-2", "x": 0, "y": 5, "dir": "S"}, {"name": "rocket-silo", "x": 8, "y": 0, "recipe": "rocket-part"},' ..
+			' {"name": "captive-biter-spawner", "x": 0, "y": 9}, {"name": "biolab", "x": 6, "y": 9}]}')
+		local m = things(L, 'machine')
+		T.eq(#m, 6, 'all six are machines')
+		T.eq(m[1].w .. 'x' .. m[1].h, '2x3', 'a crusher facing north')
+		T.eq(m[1].facing, nil)
+		T.eq(m[2].w .. 'x' .. m[2].h, '4x2', 'a recycler facing east lies on its side')
+		T.eq(m[2].facing, 1)
+		T.eq(m[3].facing, 2)
+		T.eq(m[5].w .. 'x' .. m[6].h, '5x5')
+		local s = picture(L)
+		T.ok(has(s, '\\pic at (1,-1.5) {bm building={crusher}{2}{3}};'), 'drawn facing north')
+		T.ok(has(s, '\\pic[rotate=-90] at (5,-1) {bm building={recycler}{2}{4}};'), 'drawn facing north and turned')
+		T.ok(has(s, '\\pic[rotate=-180] at (1.5,-6.5) {bm building={assembling-machine-2}{3}{3}};'))
+		T.ok(has(s, '\\path[bm plate=bmx1] (11.75,-3.75) rectangle (13.25,-5.25);'), 'a plate is at most 1.5 tiles')
+		-- turning the layout turns the way each machine faces
+		local R = bm.rotate(L, 1)
+		local r = things(R, 'machine')
+		T.eq(r[1].w .. 'x' .. r[1].h, '3x2')
+		T.eq(r[1].facing, 3)
+		T.eq(r[2].w .. 'x' .. r[2].h, '2x4')
+		T.eq(r[2].facing, nil)
+		local back = bm.rotate(R, 3)
+		for i, t in ipairs(things(back, 'machine')) do
+			T.eq(t.facing, m[i].facing)
+			T.eq(t.w .. 'x' .. t.h, m[i].w .. 'x' .. m[i].h)
+		end
+		-- in a blueprint, from the entity's direction, in 2.0's numbering and 1.1's
+		for _, v in ipairs({ { { 2, 0, 28 }, 4 }, { { 1, 1, 110 }, 2 } }) do
+			local B = bm.layout_from_text(blueprint({ { entity_number = 1, name = 'recycler', position = { x = 2, y = 1 }, direction = v[2] },
+				{ entity_number = 2, name = 'crusher', position = { x = 6, y = 1.5 } } }, v[1]), 'blueprint', {})
+			local b = things(B, 'machine')
+			T.eq(b[1].w .. 'x' .. b[1].h .. ' at ' .. b[1].x .. ',' .. b[1].y, '4x2 at 0,0', 'version ' .. v[1][1])
+			T.eq(b[1].facing, 1)
+			T.eq(b[2].w .. 'x' .. b[2].h .. ' at ' .. b[2].x .. ',' .. b[2].y, '2x3 at 5,0')
 		end
 	end },
 	{ 'describe and caption', function()

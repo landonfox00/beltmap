@@ -648,11 +648,26 @@
 
 	\subsection{What is drawn}
 
+	\textsf{beltmap} knows the crafting machines of the game and of Space Age by name, and draws each after its look in the game, seen from above and facing north:
+
+	\begin{center}
+		\begin{tikzpicture}[bm tile=3.6mm, bm theme=schematic, alt={The crafting machines beltmap draws, each seen from above with its name under it: assembling machines 1, 2 and 3, electric furnace, chemical plant, centrifuge, lab, biochamber, stone furnace, steel furnace, crusher, recycler, electromagnetic plant, captive biter spawner, oil refinery, foundry, cryogenic plant, biolab, and rocket silo.}]
+			\foreach \nm/\cx/\cy/\bw/\bh/\ly/\lbl in {assembling-machine-1/2.875/-1.5/3/3/-3.35/{assembling\\machine 1}, assembling-machine-2/8.625/-1.5/3/3/-3.35/{assembling\\machine 2}, assembling-machine-3/14.375/-1.5/3/3/-3.35/{assembling\\machine 3}, electric-furnace/20.125/-1.5/3/3/-3.35/{electric\\furnace}, chemical-plant/25.875/-1.5/3/3/-3.35/{chemical\\plant}, centrifuge/31.625/-1.5/3/3/-3.35/{centrifuge}, lab/37.375/-1.5/3/3/-3.35/{lab}, biochamber/43.125/-1.5/3/3/-3.35/{biochamber},
+				stone-furnace/3.833/-8.15/2/2/-9.5/{stone\\furnace}, steel-furnace/11.5/-8.15/2/2/-9.5/{steel\\furnace}, crusher/19.167/-8.15/2/3/-10/{crusher}, recycler/26.833/-8.15/2/4/-10.5/{recycler}, electromagnetic-plant/34.5/-8.15/4/4/-10.5/{electromagnetic\\plant}, captive-biter-spawner/42.167/-8.15/5/5/-11/{captive biter\\spawner},
+				oil-refinery/4/-17.8/5/5/-20.65/{oil refinery}, foundry/12/-17.8/5/5/-20.65/{foundry}, cryogenic-plant/20/-17.8/5/5/-20.65/{cryogenic\\plant}, biolab/28/-17.8/5/5/-20.65/{biolab}, rocket-silo/39/-17.8/9/9/-22.65/{rocket silo}} {
+				\pic at (\cx,\cy) {bm building={\nm}{\bw}{\bh}};
+				\node[anchor=north, align=center, font=\scriptsize, inner sep=0pt] at (\cx,\ly) {\lbl};
+			}
+		\end{tikzpicture}
+	\end{center}
+
+	A machine that faces another way is drawn turned, and a crusher or a recycler facing east or west lies on its side.
+
 	\begin{tabularx}{\linewidth}{@{}l X@{}}
 		\toprule
 		Entity & Picture \\
 		\midrule
-		crafting machine & a body of its size; a plate in the color of its recipe's item, with the item's icon or initials; a square per module along the bottom; the note along the top \\
+		crafting machine & a drawing of the building, turned the way it faces; a plate in the color of its recipe's item, with the item's icon or initials, at most 1.5 tiles wide; a square per module along the bottom; the note along the top \\
 		beacon & an octagon whose ring, one piece a side, and hub take its modules' colors in turn; under the layout, its supply area, 3 tiles past its edge on every side, in its modules' colors blended, deeper where areas overlap; gray without modules \\
 		inserter & an arrow the way it moves items, in the color of its first filter item; a bar at the tail of a long-handed inserter \\
 		electric pole & a disc; a big electric pole and a substation cover 2 by 2 tiles \\
@@ -661,8 +676,6 @@
 		other entity & a plain box with its name, when a layout file gives its size \\
 		\bottomrule
 	\end{tabularx}
-
-	The machines \textsf{beltmap} knows by name are the assembling machines, the furnaces, the chemical plant, the oil refinery, the centrifuge, the lab, the rocket silo, and those of Space Age: the foundry, the electromagnetic plant, the cryogenic plant, and the biochamber.
 
 	An inserter without a filter takes the color of what it picks up when the layout tells: the recipe of the machine it takes from, or the item of a belt whose lanes carry one item. Otherwise it is drawn in the ink of the theme.
 
@@ -684,7 +697,7 @@
 		\midrule
 		\texttt{name} & all & the game's internal name: \texttt{fast-transport-belt}, \texttt{assembling-machine-3}, \texttt{bulk-inserter} \\
 		\texttt{x}, \texttt{y} & all & column and row of the top left tile \\
-		\texttt{dir} & belts, inserters & \texttt{N}, \texttt{E}, \texttt{S}, or \texttt{W}: the way the belt runs, or the way the inserter moves items \\
+		\texttt{dir} & belts, inserters, machines & \texttt{N}, \texttt{E}, \texttt{S}, or \texttt{W}: the way the belt runs, the way the inserter moves items, or the way the machine faces (\texttt{N} when not given) \\
 		\texttt{type} & underground belts & \texttt{input} (the default) or \texttt{output} \\
 		\texttt{left}, \texttt{right} & belts & the item on each lane, seen going the belt's way: on a belt running east, \texttt{left} is the north lane \\
 		\texttt{recipe} & machines & the recipe; its name picks the plate's color and icon \\
@@ -716,18 +729,19 @@
 
 	\subsection{From a blueprint string}
 
-	A blueprint string gives the same entities with their recipes, modules, and inserter filters, and the picture widens to hold them all. A blueprint holds no lane items and no notes, and Factorio 2.0 stores no recipe for a furnace, so a furnace's plate stays empty. In a blueprint an inserter's direction points to where it picks up, and \textsf{beltmap} draws the arrow the way items move.
+	A blueprint string gives the same entities with their recipes, modules, inserter filters, and the way each machine faces, and the picture widens to hold them all. A blueprint holds no lane items and no notes, and Factorio 2.0 stores no recipe for a furnace, so a furnace's plate stays empty. In a blueprint an inserter's direction points to where it picks up, and \textsf{beltmap} draws the arrow the way items move.
 
 	\subsection{Analyses and blueprints written}
 
 	The analyses of section~\ref{sec:check} read the belts only: the same belts give the same verdicts with or without machines beside them. \cs{beltmapstring} and \key{blueprint} write the belts only, and \key{blueprint} says so in the log.
 
-	The TikZ library draws the entities by hand too. In a \texttt{tikzpicture} with the library loaded, these lines place a long-handed inserter that moves red items down and a substation:
+	The TikZ library draws the entities by hand too. In a \texttt{tikzpicture} with the library loaded, these lines place a long-handed inserter that moves red items down, a substation, and an assembling machine 2:
 	\begin{Verbatim}
 \pic at (2.5,-0.5) {bm inserter={down, item=red, long}};
 \pic at (4,-1) {bm pole=substation};
+\pic at (7,-1.5) {bm building={assembling-machine-2}{3}{3}};
 	\end{Verbatim}
-	Machines are rectangles in the style \texttt{bm machine}. A beacon is an octagon in \texttt{bm beacon}, with the pieces of its ring in \texttt{bm beacon ring=}\textit{color}, its hub in \texttt{bm beacon hub}, the quarters of the hub in \texttt{bm beacon light=}\textit{color}, and its supply area in \texttt{bm beacon range=}\textit{color}.
+	\texttt{bm building} takes a machine's name, width, and height, and draws it around the point facing north; a name it has no drawing for gets a rectangle in the style \texttt{bm machine}. The \key{print} theme draws the buildings in grays. A beacon is an octagon in \texttt{bm beacon}, with the pieces of its ring in \texttt{bm beacon ring=}\textit{color}, its hub in \texttt{bm beacon hub}, the quarters of the hub in \texttt{bm beacon light=}\textit{color}, and its supply area in \texttt{bm beacon range=}\textit{color}.
 
 	\section{Galleries, animations, and export}
 

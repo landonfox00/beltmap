@@ -1,0 +1,22 @@
+% Every building the library draws, in every theme, facing north and turned, and a name
+% without a drawing, which gets a plain machine.
+% test: engine=pdflatex
+% test: expect=ok
+% test: log-lacks=Missing number
+\documentclass{article}
+\usepackage[margin=1cm]{geometry}
+\usepackage{tikz}
+\usetikzlibrary{beltmap}
+\begin{document}
+\foreach \theme in {schematic,dark,transit,print,industrial} {%
+	\begin{tikzpicture}[bm theme=\theme, bm tile=2mm]
+		\foreach \name/\w/\h [count=\i] in {assembling-machine-1/3/3, assembling-machine-2/3/3, assembling-machine-3/3/3,
+				stone-furnace/2/2, steel-furnace/2/2, electric-furnace/3/3, chemical-plant/3/3, oil-refinery/5/5, centrifuge/3/3,
+				lab/3/3, biolab/5/5, rocket-silo/9/9, foundry/5/5, electromagnetic-plant/4/4, cryogenic-plant/5/5, biochamber/3/3,
+				crusher/2/3, recycler/2/4, captive-biter-spawner/5/5, some-modded-machine/3/3} {
+			\pic at (\i*10,0) {bm building={\name}{\w}{\h}};
+			\pic[rotate=-90] at (\i*10,-10) {bm building={\name}{\w}{\h}};
+		}
+	\end{tikzpicture}\par
+}
+\end{document}

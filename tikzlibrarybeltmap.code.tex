@@ -160,9 +160,9 @@
 % ---------------------------------------------------------------------- production layouts
 % An inserter at its tile center: an arrow the way it moves items, in its filter item's color
 % (item=color); long marks a long-handed inserter with a bar at the tail. An electric pole at
-% the center of its tiles: small, medium (the default), big, or substation. Machines are paths
-% in the style bm machine, with bm plate for the recipe, bm module for each module and bm note
-% for a note.  A beacon is an octagon in bm beacon, with a ring of eight pieces (bm beacon
+% the center of its tiles: small, medium (the default), big, or substation. A crafting machine
+% is a building (bm building, below), with bm plate for the recipe, bm module for each module
+% and bm note for a note.  A beacon is an octagon in bm beacon, with a ring of eight pieces (bm beacon
 % ring=color) and a hub (bm beacon hub) of four quarters (bm beacon light=color) in its
 % modules' colors in turn, and under the layout its supply area (bm beacon range=color) in
 % their colors blended.  beltmap.lua works out where they go.
@@ -236,6 +236,200 @@
 		\colorlet{bm-p-beacon}{#4}\colorlet{bm-p-beacon-edge}{#5}\colorlet{bm-p-pole}{#6}\colorlet{bm-p-base}{#7}},
 }
 \def\bmfont#1{\fontsize{#1\bmunit}{#1\bmunit}\selectfont}
+
+% ---------------------------------------------------------------------- buildings
+% Each crafting machine seen from above, facing north, after its look in the game but drawn
+% from scratch (no game graphics).  \pic{bm building={name}{w}{h}} draws the building name, w by
+% h tiles, around the pic's origin; beltmap.lua turns the pic the way the machine faces and puts
+% the recipe's plate, the modules and the note over it.  The key bm building name draws it, in
+% the half width \bm@bw and half height \bm@bh that leave a gap between neighbors; a name
+% without a key gets a plain bm machine.  Housings mix a color with the theme's machine fill,
+% and the print theme turns the colors bm-b-... gray.
+\definecolor{bm-b-am1}{RGB}{176,132,84}
+\definecolor{bm-b-am2}{RGB}{70,116,184}
+\definecolor{bm-b-am3}{RGB}{112,156,58}
+\definecolor{bm-b-stone}{RGB}{200,176,116}
+\definecolor{bm-b-brick}{RGB}{150,124,74}
+\definecolor{bm-b-fire}{RGB}{242,138,36}
+\definecolor{bm-b-flame}{RGB}{255,214,90}
+\definecolor{bm-b-steel}{RGB}{150,154,160}
+\definecolor{bm-b-slate}{RGB}{84,94,110}
+\definecolor{bm-b-gold}{RGB}{214,168,48}
+\definecolor{bm-b-glass}{RGB}{64,150,222}
+\definecolor{bm-b-cream}{RGB}{232,226,210}
+\definecolor{bm-b-band}{RGB}{222,108,40}
+\definecolor{bm-b-drum}{RGB}{206,210,204}
+\definecolor{bm-b-glow}{RGB}{86,200,90}
+\definecolor{bm-b-dome}{RGB}{58,108,200}
+\definecolor{bm-b-lilac}{RGB}{150,146,166}
+\definecolor{bm-b-purple}{RGB}{156,78,196}
+\definecolor{bm-b-hazard}{RGB}{222,182,40}
+\definecolor{bm-b-rust}{RGB}{168,82,50}
+\definecolor{bm-b-molten}{RGB}{255,138,28}
+\definecolor{bm-b-em}{RGB}{72,122,204}
+\definecolor{bm-b-copper}{RGB}{204,122,62}
+\definecolor{bm-b-teal}{RGB}{66,158,168}
+\definecolor{bm-b-ice}{RGB}{140,218,244}
+\definecolor{bm-b-slime}{RGB}{134,192,60}
+\definecolor{bm-b-moss}{RGB}{92,108,78}
+\definecolor{bm-b-green}{RGB}{108,150,60}
+\definecolor{bm-b-red}{RGB}{192,52,40}
+\definecolor{bm-b-flesh}{RGB}{226,134,92}
+\definecolor{bm-b-bump}{RGB}{244,178,126}
+\def\bm@bcolors{am1,am2,am3,stone,brick,fire,flame,steel,slate,gold,glass,cream,band,drum,glow,dome,lilac,purple,hazard,rust,molten,em,copper,teal,ice,slime,moss,green,red,flesh,bump}
+\def\bm@bgray#1,{\ifx\relax#1\else\colorlet{bm-b-#1}[gray]{bm-b-#1}\expandafter\bm@bgray\fi}
+\def\bm@building#1#2#3{%
+	\pgfmathsetmacro\bm@bw{#2/2-0.1}\pgfmathsetmacro\bm@bh{#3/2-0.1}%
+	\pgfkeysifdefined{/tikz/bm building #1/.@cmd}{\tikzset{bm building #1}}{\path[bm machine] (-\bm@bw,-\bm@bh) rectangle (\bm@bw,\bm@bh);}}
+% the housing in a color; a fluid port at (#1,#2)
+\def\bm@bhouse#1{\path[bm machine, fill=#1] (-\bm@bw,-\bm@bh) rectangle (\bm@bw,\bm@bh);}
+\def\bm@bport#1#2{\path[fill=bm-p-edge, rounded corners=0.03\bmunit] (#1-0.16,#2-0.13) rectangle (#1+0.16,#2+0.13);}
+% an assembling machine: a frame in the tier's color #1, bolts, and #2 dots for the tier
+\def\bm@bam#1#2{\bm@bhouse{#1!24!bm-p-fill}%
+	\path[draw=#1, line width=0.13\bmunit, rounded corners=0.08\bmunit] (-\bm@bw+0.2,-\bm@bh+0.2) rectangle (\bm@bw-0.2,\bm@bh-0.2);
+	\foreach \bm@x/\bm@y in {-1/-1,-1/1,1/-1} {\path[fill=bm-p-edge] (\bm@x*\bm@bw-\bm@x*0.42,\bm@y*\bm@bh-\bm@y*0.42) circle[radius=0.07];}
+	\foreach \bm@i in {1,...,#2} {\path[fill=#1!70!bm-p-edge] (\bm@bw-0.22-\bm@i*0.2,\bm@bh-0.42) circle[radius=0.08];}}
+% the outline of a captive biter spawner: a nest of lumps
+\def\bm@bblob{(0,0) circle[radius=1.85] (1.35,1.3) circle[radius=0.82] (-1.3,1.4) circle[radius=0.78] (1.45,-1.3) circle[radius=0.78] (-1.4,-1.3) circle[radius=0.82] (0,1.8) circle[radius=0.58] (1.85,0) circle[radius=0.55] (-1.85,0.1) circle[radius=0.58] (0.1,-1.85) circle[radius=0.55]}
+\tikzset{
+	bm building/.pic={\bm@building#1},
+	bm gray buildings/.code={\expandafter\bm@bgray\bm@bcolors,\relax,},
+	bm building assembling-machine-1/.code={\bm@bam{bm-b-am1}{1}},
+	bm building assembling-machine-2/.code={\bm@bam{bm-b-am2}{2}},
+	bm building assembling-machine-3/.code={\bm@bam{bm-b-am3}{3}},
+	% brick, with a fire mouth at the front
+	bm building stone-furnace/.code={
+		\path[fill=bm-b-stone, draw=bm-b-brick, line width=0.06\bmunit, rounded corners=0.22\bmunit] (-\bm@bw,-\bm@bh) rectangle (\bm@bw,\bm@bh);
+		\begin{scope}
+			\clip[rounded corners=0.22\bmunit] (-\bm@bw,-\bm@bh) rectangle (\bm@bw,\bm@bh);
+			\foreach \bm@y in {-0.45,0,0.45} {\path[draw=bm-b-brick, line width=0.035\bmunit] (-1,\bm@y) -- (1,\bm@y);}
+			\foreach \bm@x/\bm@y in {-0.4/0.225,0.4/0.225,0/-0.225,0/0.675,-0.4/-0.675,0.4/-0.675,-0.8/-0.225,0.8/-0.225,-0.8/0.675,0.8/0.675}
+				{\path[draw=bm-b-brick, line width=0.035\bmunit] (\bm@x,\bm@y-0.225) -- (\bm@x,\bm@y+0.225);}
+		\end{scope}
+		\path[fill=bm-b-fire, rounded corners=0.06\bmunit] (-0.32,-\bm@bh+0.07) rectangle (0.32,-\bm@bh+0.34);
+		\path[fill=bm-b-flame, rounded corners=0.04\bmunit] (-0.18,-\bm@bh+0.07) rectangle (0.18,-\bm@bh+0.22);
+	},
+	% steel, with a chimney and a fire slot
+	bm building steel-furnace/.code={\bm@bhouse{bm-b-steel!32!bm-p-fill}
+		\path[fill=bm-p-edge] (\bm@bw-0.3,\bm@bh-0.3) circle[radius=0.2];
+		\path[fill=bm-b-steel] (\bm@bw-0.3,\bm@bh-0.3) circle[radius=0.11];
+		\path[fill=bm-b-fire, rounded corners=0.05\bmunit] (-0.36,-\bm@bh+0.1) rectangle (0.36,-\bm@bh+0.32);
+		\path[fill=bm-b-flame] (-0.24,-\bm@bh+0.15) rectangle (0.24,-\bm@bh+0.24);
+	},
+	% glowing heating bars on both sides
+	bm building electric-furnace/.code={\bm@bhouse{bm-b-slate!30!bm-p-fill}
+		\foreach \bm@s in {-1,1} {
+			\path[fill=bm-p-edge, rounded corners=0.05\bmunit] (\bm@s*\bm@bw-\bm@s*0.17,-0.64) rectangle (\bm@s*\bm@bw-\bm@s*0.53,0.64);
+			\foreach \bm@y in {-0.45,-0.15,0.15,0.45} {\path[fill=bm-b-fire] (\bm@s*\bm@bw-\bm@s*0.23,\bm@y-0.07) rectangle (\bm@s*\bm@bw-\bm@s*0.47,\bm@y+0.07);}
+		}
+	},
+	% a gold vessel with blue windows, fluid ports front and back
+	bm building chemical-plant/.code={\bm@bhouse{bm-b-gold!26!bm-p-fill}
+		\foreach \bm@x in {-1,1} {\foreach \bm@y in {-1,1} {\bm@bport{\bm@x}{\bm@y*\bm@bh-\bm@y*0.16}}}
+		\path[fill=bm-b-gold!45!bm-p-fill, draw=bm-b-gold, line width=0.12\bmunit] (0,0) circle[radius=0.98];
+		\foreach \bm@a in {150,-30} {\path[draw=bm-b-glass, line width=0.16\bmunit] (\bm@a:0.98) arc[start angle=\bm@a, end angle=\bm@a+60, radius=0.98];}
+	},
+	% two banded columns and two tanks, three ports at the back and two at the front
+	bm building oil-refinery/.code={\bm@bhouse{bm-b-cream!30!bm-p-fill}
+		\foreach \bm@x in {-2,0,2} {\bm@bport{\bm@x}{\bm@bh-0.16}}
+		\foreach \bm@x in {-1,1} {\bm@bport{\bm@x}{-\bm@bh+0.16}}
+		\foreach \bm@x in {-1,1} {
+			\path[fill=bm-b-cream, draw=bm-p-edge, line width=0.05\bmunit] (\bm@x*1.55,1.2) circle[radius=0.6];
+			\path[draw=bm-b-band, line width=0.16\bmunit] (\bm@x*1.55,1.2) circle[radius=0.42];
+			\path[fill=bm-p-edge] (\bm@x*1.55,1.2) circle[radius=0.14];
+			\path[fill=bm-b-cream!55!bm-p-edge, draw=bm-p-edge, line width=0.05\bmunit] (\bm@x*1.6,-1.35) circle[radius=0.45];
+		}
+	},
+	% round, with three drums under green caps
+	bm building centrifuge/.code={
+		\path[fill=bm-b-drum!30!bm-p-fill, draw=bm-p-edge, line width=0.065\bmunit] (0,0) circle[radius=\bm@bw];
+		\foreach \bm@a in {90,210,330} {
+			\path[fill=bm-b-drum, draw=bm-p-edge, line width=0.04\bmunit] (\bm@a:1.05) circle[radius=0.28];
+			\path[fill=bm-b-glow] (\bm@a:1.05) circle[radius=0.16];
+		}
+	},
+	% a blue geodesic dome
+	bm building lab/.code={
+		\path[fill=bm-b-dome!38!white, draw=bm-p-edge, line width=0.065\bmunit] (0,0) circle[radius=\bm@bw];
+		\begin{scope}
+			\clip (0,0) circle[radius=\bm@bw];
+			\foreach \bm@r in {0,60,120} {\foreach \bm@k in {-3,...,3} {\path[draw=bm-b-dome, line width=0.06\bmunit, rotate=\bm@r] (-2,\bm@k*0.5) -- (2,\bm@k*0.5);}}
+		\end{scope}
+	},
+	% a gray dome, with purple at the corners
+	bm building biolab/.code={\bm@bhouse{bm-b-lilac!30!bm-p-fill}
+		\path[fill=bm-b-lilac, draw=bm-p-edge, line width=0.06\bmunit] (0,0) circle[radius=2.05];
+		\begin{scope}
+			\clip (0,0) circle[radius=2.05];
+			\foreach \bm@r in {0,60,120} {\foreach \bm@k in {-5,...,5} {\path[draw=bm-b-lilac!35!white, line width=0.05\bmunit, rotate=\bm@r] (-3,\bm@k*0.6) -- (3,\bm@k*0.6);}}
+		\end{scope}
+		\foreach \bm@a in {45,135,225,315} {\path[fill=bm-b-purple] (\bm@a:2.85) circle[radius=0.22];}
+	},
+	% a hatch of two doors in a ring of hazard stripes
+	bm building rocket-silo/.code={\bm@bhouse{bm-p-edge!10!bm-p-fill}
+		\path[fill=bm-p-edge] (0,0) circle[radius=4.05];
+		\foreach \bm@i in {0,30,...,330} {\path[fill=bm-b-hazard] (\bm@i:3.45) -- (\bm@i:4.05) arc[start angle=\bm@i, end angle=\bm@i+15, radius=4.05] -- (\bm@i+15:3.45) arc[start angle=\bm@i+15, end angle=\bm@i, radius=3.45] -- cycle;}
+		\path[fill=bm-b-steel!55!bm-p-fill] (0,0) circle[radius=3.3];
+		\path[draw=bm-p-edge, line width=0.1\bmunit] (0,-3.3) -- (0,3.3);
+		\path[draw=bm-p-edge!50!bm-p-fill, line width=0.05\bmunit] (0,0) circle[radius=2.6];
+	},
+	% Space Age.  Rust brick with a crucible of molten metal
+	bm building foundry/.code={\bm@bhouse{bm-b-rust!35!bm-p-fill}
+		\begin{scope}
+			\clip (-\bm@bw,-\bm@bh) rectangle (\bm@bw,\bm@bh);
+			\foreach \bm@y/\bm@o in {-2.5/0,-2/0.5,-1.5/0,-1/0.5,-0.5/0,0/0.5,0.5/0,1/0.5,1.5/0,2/0.5} {
+				\path[draw=bm-b-rust!65!bm-p-fill, line width=0.04\bmunit] (-2.5,\bm@y) -- (2.5,\bm@y);
+				\foreach \bm@x in {-3,-2,...,2} {\path[draw=bm-b-rust!65!bm-p-fill, line width=0.04\bmunit] (\bm@x+\bm@o,\bm@y) -- (\bm@x+\bm@o,\bm@y+0.5);}
+			}
+		\end{scope}
+		\path[fill=bm-p-edge] (1.45,1.45) circle[radius=0.68];
+		\path[fill=bm-b-molten] (1.45,1.45) circle[radius=0.52];
+		\path[fill=bm-b-flame] (1.45,1.45) circle[radius=0.26];
+	},
+	% a blue frame with two copper coils
+	bm building electromagnetic-plant/.code={\bm@bhouse{bm-b-em!26!bm-p-fill}
+		\path[draw=bm-b-em, line width=0.14\bmunit, rounded corners=0.1\bmunit] (-\bm@bw+0.2,-\bm@bh+0.2) rectangle (\bm@bw-0.2,\bm@bh-0.2);
+		\foreach \bm@s in {-1,1} {
+			\path[fill=bm-b-cream, draw=bm-p-edge, line width=0.05\bmunit] (\bm@s*1.32,0.3) circle[radius=0.44];
+			\path[draw=bm-b-copper, line width=0.1\bmunit] (\bm@s*1.32,0.3) circle[radius=0.31];
+			\path[draw=bm-b-copper, line width=0.1\bmunit] (\bm@s*1.32,0.3) circle[radius=0.15];
+		}
+	},
+	% a teal dome with ice windows, and a yellow pipe at a corner
+	bm building cryogenic-plant/.code={\bm@bhouse{bm-b-teal!28!bm-p-fill}
+		\path[fill=bm-b-teal, draw=bm-p-edge, line width=0.06\bmunit] (0,0) circle[radius=2.1];
+		\path[fill=bm-b-teal!50!white] (0,0) circle[radius=1.55];
+		\foreach \bm@s in {-1,1} {\path[fill=bm-b-ice, draw=bm-p-edge, line width=0.04\bmunit, rounded corners=0.08\bmunit] (\bm@s*1.62,-0.5) rectangle (\bm@s*1.98,0.5);}
+		\path[draw=bm-b-hazard, line width=0.22\bmunit, line cap=round, line join=round] (1.85,-2.2) -- (1.85,-1.85) -- (2.2,-1.85);
+	},
+	% a green tank and a valve wheel
+	bm building biochamber/.code={\bm@bhouse{bm-b-moss!30!bm-p-fill}
+		\path[fill=bm-b-slime, draw=bm-p-edge, line width=0.05\bmunit, rounded corners=0.25\bmunit] (-1.22,-0.62) rectangle (-0.72,1.05);
+		\path[fill=bm-b-slime!45!white, rounded corners=0.05\bmunit] (-1.12,-0.35) rectangle (-1.03,0.8);
+		\path[fill=bm-p-edge] (0.98,0.98) circle[radius=0.26];
+		\path[draw=bm-b-moss!25!bm-p-fill, line width=0.05\bmunit] (0.98,0.98) circle[radius=0.16] (0.8,0.98) -- (1.16,0.98) (0.98,0.8) -- (0.98,1.16);
+	},
+	% two rows of spikes
+	bm building crusher/.code={\bm@bhouse{bm-b-steel!22!bm-p-fill}
+		\foreach \bm@s in {-1,1} {\foreach \bm@y in {-0.9,-0.3,0.3,0.9} {
+			\path[fill=bm-p-edge] (\bm@s*0.62,\bm@y) +(0,0.17) -- +(0.17,0) -- +(0,-0.17) -- +(-0.17,0) -- cycle;
+			\path[fill=bm-b-steel] (\bm@s*0.62,\bm@y) circle[radius=0.05];
+		}}
+	},
+	% a red stripe down one side and a hexagonal intake
+	bm building recycler/.code={\bm@bhouse{bm-b-green!30!bm-p-fill}
+		\path[fill=bm-b-red] (-\bm@bw+0.15,-1.15) rectangle (-\bm@bw+0.32,1.55);
+		\path[fill=bm-p-edge] (0,1.3) +(0:0.34) -- +(60:0.34) -- +(120:0.34) -- +(180:0.34) -- +(240:0.34) -- +(300:0.34) -- cycle;
+		\path[fill=bm-b-red!55!black] (0,1.3) circle[radius=0.14];
+	},
+	% a nest of orange lumps, no housing
+	bm building captive-biter-spawner/.code={
+		\path[draw=bm-p-edge, line width=0.13\bmunit] \bm@bblob;
+		\path[fill=bm-b-flesh] \bm@bblob;
+		\foreach \bm@x/\bm@y/\bm@r in {1.35/1.3/0.3,-1.3/1.4/0.26,1.45/-1.3/0.28,-1.4/-1.3/0.3,0/1.8/0.2,1.85/0/0.18,-1.85/0.1/0.2,0.1/-1.85/0.18}
+			{\path[fill=bm-b-bump] (\bm@x,\bm@y) circle[radius=\bm@r];}
+	},
+}
 
 % ---------------------------------------------------------------------- tiles
 % (tile cs:x=3,y=5) is the center of the tile in column 3, row 5, counted from 0 at the
@@ -425,7 +619,8 @@
 }
 
 % ---------------------------------------------------------------------- theme: print
-% Black ink only: each belt drawn as its two lanes, tunnels as hidden lines, gray blocks.
+% Black ink only: each belt drawn as its two lanes, tunnels as hidden lines, gray blocks and
+% buildings.
 % Belt colors and tier trim are ignored.
 \tikzset{
 	bm theme print/.style={
@@ -455,6 +650,7 @@
 		bm gcolors={black!12}{black}{black}{white},
 		bm gridink={black!60},
 		bm pcolors={white}{black}{black}{black!7}{black!35}{black}{white},
+		bm gray buildings,
 		bm tunnel lane/.style 2 args={bm side dashes={##1}{##2}},
 	},
 }

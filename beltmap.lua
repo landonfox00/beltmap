@@ -281,6 +281,10 @@ function M.rotate(L, turns)
 				local u = copy(t)
 				u.x, u.y, u.w, u.h = t.y, L.w - t.x - t.w, t.h, t.w
 				if u.dir then u.dir = (u.dir + 1) % 4 end
+				if u.kind == 'machine' then
+					u.facing = ((u.facing or 0) + 3) % 4
+					if u.facing == 0 then u.facing = nil end
+				end
 				N.things[i] = u
 			end
 		end
@@ -357,23 +361,26 @@ M.blueprints_in = blueprints_in
 local KINDS = { { 'underground-belt', 'underground_belt' }, { 'transport-belt', 'belt' }, { 'splitter', 'splitter' } }
 
 -- The entities of production layouts besides belts: crafting machines, beacons, inserters and
--- electric poles, with their size in tiles (all square).  An inserter's reach is 2 for the
--- long-handed one.
+-- electric poles, with their size in tiles: a number for a square, { w, h } facing north
+-- otherwise.  An inserter's reach is 2 for the long-handed one.
 local MACHINE_SIZE = {
 	['assembling-machine-1'] = 3, ['assembling-machine-2'] = 3, ['assembling-machine-3'] = 3,
 	['stone-furnace'] = 2, ['steel-furnace'] = 2, ['electric-furnace'] = 3,
 	['chemical-plant'] = 3, ['centrifuge'] = 3, ['lab'] = 3, ['oil-refinery'] = 5, ['rocket-silo'] = 9,
 	['biochamber'] = 3, ['foundry'] = 5, ['electromagnetic-plant'] = 4, ['cryogenic-plant'] = 5,
+	['crusher'] = { 2, 3 }, ['recycler'] = { 2, 4 }, ['captive-biter-spawner'] = 5, ['biolab'] = 5,
 }
 local POLE_SIZE = { ['small-electric-pole'] = 1, ['medium-electric-pole'] = 1, ['big-electric-pole'] = 2, ['substation'] = 2 }
 
--- kind, size, reach of an entity name that is not a belt, or nil.
+-- kind, width, height (facing north) and reach of an entity name that is not a belt, or nil.
 local function thing_kind(name)
-	if MACHINE_SIZE[name] then return 'machine', MACHINE_SIZE[name] end
-	if name == 'beacon' then return 'beacon', 3 end
-	if POLE_SIZE[name] then return 'pole', POLE_SIZE[name] end
+	local m = MACHINE_SIZE[name]
+	if type(m) == 'table' then return 'machine', m[1], m[2] end
+	if m then return 'machine', m, m end
+	if name == 'beacon' then return 'beacon', 3, 3 end
+	if POLE_SIZE[name] then return 'pole', POLE_SIZE[name], POLE_SIZE[name] end
 	if name == 'inserter' or name:match('%-inserter$') then
-		return 'inserter', 1, name == 'long-handed-inserter' and 2 or 1
+		return 'inserter', 1, 1, name == 'long-handed-inserter' and 2 or 1
 	end
 	return nil
 end
@@ -452,11 +459,14 @@ function M.blueprint_layout(bp, numbering)
 			end
 		end
 		local raw = math.tointeger(e.direction or 0) or 0
-		local tk, size, reach = nil, nil, nil
-		if kind == nil then tk, size, reach = thing_kind(name) end
+		local tk, tw, th, reach = nil, nil, nil, nil
+		if kind == nil then tk, tw, th, reach = thing_kind(name) end
 		if tk and type(e.position) == 'table' and (tk ~= 'inserter' or raw % step == 0) then
-			local t = { kind = tk, name = name, w = size, h = size, reach = reach,
-				x = math.floor(e.position.x - size / 2 + 0.5), y = math.floor(e.position.y - size / 2 + 0.5) }
+			-- a machine facing east or west lies on its side
+			local facing = tk == 'machine' and (raw // step) % 4 or 0
+			if facing % 2 == 1 then tw, th = th, tw end
+			local t = { kind = tk, name = name, w = tw, h = th, reach = reach, facing = facing ~= 0 and facing or nil,
+				x = math.floor(e.position.x - tw / 2 + 0.5), y = math.floor(e.position.y - th / 2 + 0.5) }
 			if tk == 'inserter' then
 				t.dir = (({ [0] = 1, 0, 3, 2 })[(raw // step) % 4] + 2) % 4
 				local f = inserter_filters(e)
@@ -513,8 +523,8 @@ end
 
 -- ------------------------------------------------------------------ production layout files
 -- A JSON object with a list "entities", each with the game's "name" and the column "x" and row
--- "y" of its top left tile (x to the right, y down); "dir" (N, E, S, W) is the way a belt runs or
--- an inserter moves items.  Optional: "size" [w, h], the layout's frame; "repeat" {"rows": p},
+-- "y" of its top left tile (x to the right, y down); "dir" (N, E, S, W) is the way a belt runs,
+-- the way an inserter moves items, or the way a machine faces.  Optional: "size" [w, h], the layout's frame; "repeat" {"rows": p},
 -- the layout repeats downward every p rows (rows are taken modulo p), and opts.periods periods
 -- (2 by default) are drawn.
 -- Belts and underground belts may name the item on each lane ("left", "right": as seen going the
@@ -598,8 +608,14 @@ function M.entities_layout(obj, opts)
 				extend(x, y, 1 + across[1], 1 + across[2])
 			end
 		else
-			local tk, size, reach = thing_kind(name)
-			local w, h = size, size
+			local tk, w, h, reach = thing_kind(name)
+			-- a machine faces "dir" (north when not given); facing east or west it lies on its side
+			local facing
+			if tk == 'machine' and d ~= nil then
+				facing = (1 - d) % 4
+				if facing % 2 == 1 then w, h = h, w end
+				if facing == 0 then facing = nil end
+			end
 			if type(e.size) == 'table' then
 				w = int(e.size[1], where(i, e) .. ': "size" is [width, height]')
 				h = int(e.size[2], where(i, e) .. ': "size" is [width, height]')
@@ -608,7 +624,7 @@ function M.entities_layout(obj, opts)
 			if not tk then
 				skipped[#skipped + 1] = name
 			else
-				local t = { kind = tk, name = name, x = x, y = y, w = w, h = h, reach = reach }
+				local t = { kind = tk, name = name, x = x, y = y, w = w, h = h, reach = reach, facing = facing }
 				if tk == 'inserter' then
 					if d == nil then fail(where(i, e) .. ' needs "dir", the way it moves items') end
 					t.dir = d
@@ -3324,14 +3340,19 @@ local function build_index(data)
 		if fh then
 			local text = fh:read('*a')
 			fh:close()
+			-- A prototype's text runs to the next name.  The name of an ingredient or a result
+			-- ({ name = ..., amount = ... }) does not end it: a recipe may give its icon after them.
 			local names = {}
-			for pos, nm in text:gmatch('()name%s*=%s*"([^"]+)"') do names[#names + 1] = { pos, nm } end
+			for pos, nm, after in text:gmatch('()name%s*=%s*"([^"]+)"%s*,?%s*()') do
+				if not text:find('^amount', after) then names[#names + 1] = { pos, nm } end
+			end
 			for i, nm in ipairs(names) do
 				if not idx[nm[2]] then
 					local stop = names[i + 1] and names[i + 1][1] or #text
 					local seg = text:sub(nm[1], stop)
 					local mod, path = seg:match('icon%s*=%s*"__([%w%-_]+)__/([^"]+%.png)"')
-					if mod then idx[nm[2]] = { mod, path } end
+					-- a technology's picture is not an item's icon
+					if mod and not path:find('graphics/technology/', 1, true) then idx[nm[2]] = { mod, path } end
 				end
 			end
 		end
@@ -3746,9 +3767,14 @@ function M.production_under(state, prod, w)
 			w(string.format('\\path[bm box] %s;', rect(t.x + 0.1, t.y + 0.1, t.x + t.w - 0.1, t.y + t.h - 0.1)))
 			w(string.format('\\node[bm note, align=center] at (%s,%s) {%s};', num(cx), num(-cy), pretty(t.name)))
 		else
-			w(string.format('\\path[bm machine] %s;', rect(t.x + 0.1, t.y + 0.1, t.x + t.w - 0.1, t.y + t.h - 0.1)))
+			-- the building, drawn facing north and turned the way it faces
+			local f = t.facing or 0
+			local bw, bh = t.w, t.h
+			if f % 2 == 1 then bw, bh = t.h, t.w end
+			w(string.format('\\pic%s at (%s,%s) {bm building={%s}{%s}{%s}};', f ~= 0 and string.format('[rotate=%d]', -90 * f) or '',
+				num(cx), num(-cy), t.name, num(bw), num(bh)))
 			if t.recipe then
-				local p = side * 0.42
+				local p = math.min(side * 0.42, 1.5)
 				local col = prod.color[t.recipe]
 				local mark, icon = plate_mark(state, t.recipe, num(p * 0.86) .. '\\bmunit')
 				if icon then

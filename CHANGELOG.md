@@ -5,10 +5,11 @@
 Added:
 
 - Production layouts: crafting machines with their recipes and modules, beacons, inserters with the way they move items and their filter item, and electric poles, drawn with the belts. They are read from blueprint strings and from a new layout file, a JSON object with a list `"entities"`, which also takes the item on each belt lane, notes on machines, and `"repeat": {"rows": p}` for a layout that repeats downward. A belt that crosses the edge of the layout runs one tile further, into an entry or exit line along that side, as in a belt layout.
+- Each crafting machine of the game and of Space Age is drawn after its look in the game, seen from above and turned the way it faces in the blueprint or the layout file (`"dir"`). A crusher or a recycler facing east or west lies on its side.
 - Keys `periods` (periods drawn of a repeating layout), `legend`, `notes`, and `item colors`. Each item keeps one color for the whole document.
 - `examples/circuits.json` and `examples/smelting.json`.
 - A beacon is drawn as an octagon whose ring and hub take its modules' colors in turn, over its supply area washed in its modules' colors blended. Where supply areas overlap, the color deepens.
-- In the TikZ library, the pics `bm inserter` and `bm pole` and the styles `bm machine`, `bm beacon`, `bm beacon ring`, `bm beacon hub`, `bm beacon light`, `bm beacon range`, and `bm tunnel lane`. The `industrial` theme draws machines in steel housings.
+- In the TikZ library, the pics `bm inserter`, `bm pole`, and `bm building` and the styles `bm machine`, `bm beacon`, `bm beacon ring`, `bm beacon hub`, `bm beacon light`, `bm beacon range`, and `bm tunnel lane`. The `industrial` theme draws machines in steel housings, and the `print` theme draws the buildings in grays.
 
 Fixed:
 
