@@ -2,7 +2,7 @@
 
 Schematic pictures of Factorio belt layouts in LuaLaTeX.
 
-Version 0.6, 2026-11-23. Landon Fox.
+Version 0.7, 2026-12-11. Landon Fox.
 
 In the game Factorio, conveyor belts carry items and a splitter takes two belts in and sends half of what arrives out of each side. A *belt balancer* is a network of splitters whose outputs each carry an equal share of every input. `beltmap` draws these networks and computes what they do.
 
@@ -30,7 +30,7 @@ This draws one splitter on two belts. `expect=balanced` makes LuaLaTeX stop with
 | test whether two layouts are one network | `same network=file` |
 | draw the network without its positions | `view=graph`, `view=wires` |
 | get the blueprint back out of the PDF | `blueprint` |
-| draw machines, beacons, inserters, and poles with the belts | a blueprint, or a layout file with `"entities"` |
+| draw machines, beacons, inserters, pipes, poles, and other buildings with the belts | a blueprint, or a layout file with `"entities"` |
 
 The manual is `beltmap-doc.pdf`, and changes are in `CHANGELOG.md`.
 
@@ -77,7 +77,7 @@ CI runs these on a pinned TeX Live 2026, on TeX Live 2024 (the oldest supported)
 ## Known limitations
 
 - Blueprints were tested in Factorio 2.1.24 only.
-- Entities other than belts, underground belts, splitters, crafting machines, beacons, inserters, and electric poles are left out. The analyses read the belts only.
+- Entities `beltmap` has no drawing for, such as combinators and diagonal or curved rails, are left out. The analyses read the belts only.
 - `throughput` is max-flow only: necessary for full throughput, not sufficient. `full load` is a fluid model, at most 0.101 belts above the game on the 1392 choices measured.
 
 The full list is at the end of the manual.
