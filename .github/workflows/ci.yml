@@ -5,12 +5,13 @@ name: ci
 #   static     no TeX: text hygiene, versions agree, license headers, every key documented,
 #              nothing leaked, no binaries (tests/check_repo.py). Seconds; everything waits on it.
 #   lua        the Lua suite: exact shares, verdicts, blocked outputs, demand, the colorings,
-#              view=wires, blueprints, icon lookup, the golden snapshots, properties of random
-#              layouts from a fixed seed, and the full-load model against the measurements from
-#              Factorio in tests/game (tests/run.lua).
+#              view=wires, blueprints, icon lookup, the golden snapshots of belt and production
+#              layouts, properties of random layouts from a fixed seed, and the full-load model
+#              against the measurements from Factorio in tests/game (tests/run.lua).
 #   documents  real documents through real engines: pdfLaTeX and XeLaTeX are refused, the TikZ
 #              library runs anywhere, expect= stops a wrong build, tagged output passes veraPDF,
-#              blueprints attach, icons come from a fake game folder, the export script works
+#              blueprints attach, icons come from a fake game folder, the export script works,
+#              and a production picture has the right colors, read off its pixels
 #              (tests/run_latex.py).
 #   manual     build.py: the manual compiles with every expect= in it holding, the leak scan and
 #              the no-raster-image rule pass, the CTAN archive has exactly the right files

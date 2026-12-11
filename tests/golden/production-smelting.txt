@@ -1,0 +1,202 @@
+alt: Production layout of 6 by 4 tiles: 2 machines (2 iron plate), 4 inserters, 2 electric poles, 8 belt tiles. It repeats every 4 rows; 2 periods are drawn. Belt lanes are colored by the item they carry; 2 inputs enter on the top and 2 outputs leave on the bottom.
+caption: 6$\times$4 \textperiodcentered\ 2 machines \textperiodcentered\ 4 inserters \textperiodcentered\ repeats every 4 rows
+
+== tikz: default
+\definecolor{bmc0}{RGB}{219,120,48}
+\definecolor{bmc1}{RGB}{85,71,178}
+\definecolor{bmx1}{RGB}{0,114,178}
+\definecolor{bmx2}{RGB}{213,94,0}
+\definecolor{bmx3}{RGB}{0,158,115}
+\path[bm grid] (0,0) grid[step=1] (6,-8);
+\path[bm frame] (0,0) rectangle (6,-8);
+\begin{scope}
+\clip (0,0) rectangle (6,-8);
+\pic at (3,-1) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-0.58) rectangle (3.42,-1.42);
+\node[bm plate text] at (3,-1) {\BeltmapInk{bmx3}{IP}};
+\pic at (3,-3) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-2.58) rectangle (3.42,-3.42);
+\node[bm plate text] at (3,-3) {\BeltmapInk{bmx3}{IP}};
+\pic at (3,-5) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-4.58) rectangle (3.42,-5.42);
+\node[bm plate text] at (3,-5) {\BeltmapInk{bmx3}{IP}};
+\pic at (3,-7) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-6.58) rectangle (3.42,-7.42);
+\node[bm plate text] at (3,-7) {\BeltmapInk{bmx3}{IP}};
+\end{scope}
+\path[bm belt=bm-idle] (0.5,0) -- (0.5,-8);
+\path[bm belt=bm-idle] (5.5,0) -- (5.5,-8);
+\path[bm band={bmx1}{0.5}] (0.615,0) -- (0.615,-1) -- (0.615,-2) -- (0.615,-3) -- (0.615,-4) -- (0.615,-5) -- (0.615,-6) -- (0.615,-7) -- (0.615,-8);
+\path[bm band={bmx2}{0.5}] (0.385,0) -- (0.385,-1) -- (0.385,-2) -- (0.385,-3) -- (0.385,-4) -- (0.385,-5) -- (0.385,-6) -- (0.385,-7) -- (0.385,-8);
+\path[bm band={bmx3}{0.5}] (5.615,0) -- (5.615,-1) -- (5.615,-2) -- (5.615,-3) -- (5.615,-4) -- (5.615,-5) -- (5.615,-6) -- (5.615,-7) -- (5.615,-8);
+\pic at (0.5,-0.75) {bm head=down};
+\pic at (0.5,-1.75) {bm head=down};
+\pic at (0.5,-2.75) {bm head=down};
+\pic at (0.5,-3.75) {bm head=down};
+\pic at (0.5,-4.75) {bm head=down};
+\pic at (0.5,-5.75) {bm head=down};
+\pic at (0.5,-6.75) {bm head=down};
+\pic at (0.5,-7.75) {bm head=down};
+\pic at (5.5,-0.75) {bm head=down};
+\pic at (5.5,-1.75) {bm head=down};
+\pic at (5.5,-2.75) {bm head=down};
+\pic at (5.5,-3.75) {bm head=down};
+\pic at (5.5,-4.75) {bm head=down};
+\pic at (5.5,-5.75) {bm head=down};
+\pic at (5.5,-6.75) {bm head=down};
+\pic at (5.5,-7.75) {bm head=down};
+\begin{scope}
+\clip (0,0) rectangle (6,-8);
+\pic at (1.5,-1.5) {bm pole=small};
+\pic at (4.5,-3.5) {bm pole=small};
+\pic at (1.5,-5.5) {bm pole=small};
+\pic at (4.5,-7.5) {bm pole=small};
+\pic at (1.5,-0.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-0.5) {bm inserter={right, item=bmx3, tier=basic}};
+\pic at (1.5,-2.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-2.5) {bm inserter={right, item=bmx3, tier=basic}};
+\pic at (1.5,-4.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-4.5) {bm inserter={right, item=bmx3, tier=basic}};
+\pic at (1.5,-6.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-6.5) {bm inserter={right, item=bmx3, tier=basic}};
+\end{scope}
+\path[bm period] (0,0) -- (6,0);
+\path[bm period] (0,-4) -- (6,-4);
+\path[bm period] (0,-8) -- (6,-8);
+\draw[bm dim] (6.7,0) -- (6.7,-4);
+\node[bm dim label, anchor=south west] at (6.82,-2) {repeats every};
+\node[bm dim label, anchor=north west] at (6.82,-2) {4 rows};
+\node[bm legend, anchor=north west, text width=14\bmunit] at (0,-8.6) {\BeltmapLegendItem{bmx1}{text}{C}{coal}\BeltmapLegendSep \BeltmapLegendItem{bmx2}{text}{IO}{iron ore}\BeltmapLegendSep \BeltmapLegendItem{bmx3}{text}{IP}{iron plate}\BeltmapLegendSep \BeltmapLegendInserter{bm-i-basic}{inserter}};
+
+== tikz: print
+\definecolor{bmc0}{RGB}{219,120,48}
+\definecolor{bmc1}{RGB}{85,71,178}
+\definecolor{bmx1}{RGB}{40,40,40}
+\definecolor{bmx2}{RGB}{150,150,150}
+\definecolor{bmx3}{RGB}{95,95,95}
+\path[bm grid] (0,0) grid[step=1] (6,-8);
+\path[bm frame] (0,0) rectangle (6,-8);
+\begin{scope}
+\clip (0,0) rectangle (6,-8);
+\pic at (3,-1) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-0.58) rectangle (3.42,-1.42);
+\node[bm plate text] at (3,-1) {\BeltmapInk{bmx3}{IP}};
+\pic at (3,-3) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-2.58) rectangle (3.42,-3.42);
+\node[bm plate text] at (3,-3) {\BeltmapInk{bmx3}{IP}};
+\pic at (3,-5) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-4.58) rectangle (3.42,-5.42);
+\node[bm plate text] at (3,-5) {\BeltmapInk{bmx3}{IP}};
+\pic at (3,-7) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-6.58) rectangle (3.42,-7.42);
+\node[bm plate text] at (3,-7) {\BeltmapInk{bmx3}{IP}};
+\end{scope}
+\path[bm belt=bm-idle] (0.5,0) -- (0.5,-8);
+\path[bm belt=bm-idle] (5.5,0) -- (5.5,-8);
+\path[bm band={bmx1}{0.5}] (0.55,0) -- (0.55,-1) -- (0.55,-2) -- (0.55,-3) -- (0.55,-4) -- (0.55,-5) -- (0.55,-6) -- (0.55,-7) -- (0.55,-8);
+\path[bm band={bmx2}{0.5}] (0.45,0) -- (0.45,-1) -- (0.45,-2) -- (0.45,-3) -- (0.45,-4) -- (0.45,-5) -- (0.45,-6) -- (0.45,-7) -- (0.45,-8);
+\path[bm band={bmx3}{0.5}] (5.55,0) -- (5.55,-1) -- (5.55,-2) -- (5.55,-3) -- (5.55,-4) -- (5.55,-5) -- (5.55,-6) -- (5.55,-7) -- (5.55,-8);
+\pic at (0.5,-0.75) {bm head=down};
+\pic at (0.5,-1.75) {bm head=down};
+\pic at (0.5,-2.75) {bm head=down};
+\pic at (0.5,-3.75) {bm head=down};
+\pic at (0.5,-4.75) {bm head=down};
+\pic at (0.5,-5.75) {bm head=down};
+\pic at (0.5,-6.75) {bm head=down};
+\pic at (0.5,-7.75) {bm head=down};
+\pic at (5.5,-0.75) {bm head=down};
+\pic at (5.5,-1.75) {bm head=down};
+\pic at (5.5,-2.75) {bm head=down};
+\pic at (5.5,-3.75) {bm head=down};
+\pic at (5.5,-4.75) {bm head=down};
+\pic at (5.5,-5.75) {bm head=down};
+\pic at (5.5,-6.75) {bm head=down};
+\pic at (5.5,-7.75) {bm head=down};
+\begin{scope}
+\clip (0,0) rectangle (6,-8);
+\pic at (1.5,-1.5) {bm pole=small};
+\pic at (4.5,-3.5) {bm pole=small};
+\pic at (1.5,-5.5) {bm pole=small};
+\pic at (4.5,-7.5) {bm pole=small};
+\pic at (1.5,-0.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-0.5) {bm inserter={right, item=bmx3, tier=basic}};
+\pic at (1.5,-2.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-2.5) {bm inserter={right, item=bmx3, tier=basic}};
+\pic at (1.5,-4.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-4.5) {bm inserter={right, item=bmx3, tier=basic}};
+\pic at (1.5,-6.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-6.5) {bm inserter={right, item=bmx3, tier=basic}};
+\end{scope}
+\path[bm period] (0,0) -- (6,0);
+\path[bm period] (0,-4) -- (6,-4);
+\path[bm period] (0,-8) -- (6,-8);
+\draw[bm dim] (6.7,0) -- (6.7,-4);
+\node[bm dim label, anchor=south west] at (6.82,-2) {repeats every};
+\node[bm dim label, anchor=north west] at (6.82,-2) {4 rows};
+\node[bm legend, anchor=north west, text width=14\bmunit] at (0,-8.6) {\BeltmapLegendItem{bmx1}{text}{C}{coal}\BeltmapLegendSep \BeltmapLegendItem{bmx2}{text}{IO}{iron ore}\BeltmapLegendSep \BeltmapLegendItem{bmx3}{text}{IP}{iron plate}};
+
+== tikz: claw, outline, no fluids, no legend
+\definecolor{bmc0}{RGB}{219,120,48}
+\definecolor{bmc1}{RGB}{85,71,178}
+\definecolor{bmx1}{RGB}{0,114,178}
+\definecolor{bmx2}{RGB}{213,94,0}
+\definecolor{bmx3}{RGB}{0,158,115}
+\path[bm grid] (0,0) grid[step=1] (6,-8);
+\path[bm frame] (0,0) rectangle (6,-8);
+\begin{scope}
+\clip (0,0) rectangle (6,-8);
+\pic at (3,-1) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-0.58) rectangle (3.42,-1.42);
+\node[bm plate text] at (3,-1) {\BeltmapInk{bmx3}{IP}};
+\pic at (3,-3) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-2.58) rectangle (3.42,-3.42);
+\node[bm plate text] at (3,-3) {\BeltmapInk{bmx3}{IP}};
+\pic at (3,-5) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-4.58) rectangle (3.42,-5.42);
+\node[bm plate text] at (3,-5) {\BeltmapInk{bmx3}{IP}};
+\pic at (3,-7) {bm building={steel-furnace}{2}{2}};
+\path[bm plate=bmx3] (2.58,-6.58) rectangle (3.42,-7.42);
+\node[bm plate text] at (3,-7) {\BeltmapInk{bmx3}{IP}};
+\end{scope}
+\path[bm belt=bm-idle] (0.5,0) -- (0.5,-8);
+\path[bm belt=bm-idle] (5.5,0) -- (5.5,-8);
+\path[bm band={bmx1}{0.5}] (0.615,0) -- (0.615,-1) -- (0.615,-2) -- (0.615,-3) -- (0.615,-4) -- (0.615,-5) -- (0.615,-6) -- (0.615,-7) -- (0.615,-8);
+\path[bm band={bmx2}{0.5}] (0.385,0) -- (0.385,-1) -- (0.385,-2) -- (0.385,-3) -- (0.385,-4) -- (0.385,-5) -- (0.385,-6) -- (0.385,-7) -- (0.385,-8);
+\path[bm band={bmx3}{0.5}] (5.615,0) -- (5.615,-1) -- (5.615,-2) -- (5.615,-3) -- (5.615,-4) -- (5.615,-5) -- (5.615,-6) -- (5.615,-7) -- (5.615,-8);
+\pic at (0.5,-0.75) {bm head=down};
+\pic at (0.5,-1.75) {bm head=down};
+\pic at (0.5,-2.75) {bm head=down};
+\pic at (0.5,-3.75) {bm head=down};
+\pic at (0.5,-4.75) {bm head=down};
+\pic at (0.5,-5.75) {bm head=down};
+\pic at (0.5,-6.75) {bm head=down};
+\pic at (0.5,-7.75) {bm head=down};
+\pic at (5.5,-0.75) {bm head=down};
+\pic at (5.5,-1.75) {bm head=down};
+\pic at (5.5,-2.75) {bm head=down};
+\pic at (5.5,-3.75) {bm head=down};
+\pic at (5.5,-4.75) {bm head=down};
+\pic at (5.5,-5.75) {bm head=down};
+\pic at (5.5,-6.75) {bm head=down};
+\pic at (5.5,-7.75) {bm head=down};
+\begin{scope}
+\clip (0,0) rectangle (6,-8);
+\pic at (1.5,-1.5) {bm pole=small};
+\pic at (4.5,-3.5) {bm pole=small};
+\pic at (1.5,-5.5) {bm pole=small};
+\pic at (4.5,-7.5) {bm pole=small};
+\pic at (1.5,-0.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-0.5) {bm inserter={right, item=bmx3, tier=basic}};
+\pic at (1.5,-2.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-2.5) {bm inserter={right, item=bmx3, tier=basic}};
+\pic at (1.5,-4.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-4.5) {bm inserter={right, item=bmx3, tier=basic}};
+\pic at (1.5,-6.5) {bm inserter={right, tier=basic}};
+\pic at (4.5,-6.5) {bm inserter={right, item=bmx3, tier=basic}};
+\end{scope}
+\path[bm period] (0,0) -- (6,0);
+\path[bm period] (0,-4) -- (6,-4);
+\path[bm period] (0,-8) -- (6,-8);
+\draw[bm dim] (6.7,0) -- (6.7,-4);
+\node[bm dim label, anchor=south west] at (6.82,-2) {repeats every};
+\node[bm dim label, anchor=north west] at (6.82,-2) {4 rows};

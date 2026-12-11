@@ -13,6 +13,9 @@ Every tests/latex/*.tex starts with lines `% test: key=value`:
     runs=N                             compile N times (default 1)
     fixture=factorio                   a fake Factorio data folder, as \\fixturedata
     no-game=yes                        no data folder anywhere (FACTORIO_DATA cleared)
+    pixels-gray=PAGE                   every pixel of that page gray (pdftoppm, 72 dpi); repeatable
+    pixels-near=PAGE R,G,B N           at least N pixels of that page within 16 of the color in each
+                                       channel; repeatable
     pdfua=yes                          PDF/UA-2 by veraPDF, when --verapdf is given
     needs=FEATURE                      skipped with --without FEATURE (tagging: \\DocumentMetadata
                                        with tagging=on, which LaTeX before 2024-11 does not have)
@@ -52,6 +55,12 @@ def make_fixture(base):
 	files = {
 		'base/prototypes/item.lua': 'data:extend({ { type = "item", name = "widget", icon = "__base__/graphics/icons/widget.png" } })\n',
 		'extra/prototypes/item.lua': 'data:extend({ { type = "item", name = "gizmo", icon = "__extra__/graphics/icons/gizmo.png" } })\n',
+		# two recipes: one with fluid ingredients, one without
+		'base/prototypes/recipe/recipe.lua': 'data:extend({\n'
+			'  { type = "recipe", name = "sulfur", ingredients = {{type = "fluid", name = "water", amount = 30},'
+			' {type = "fluid", name = "petroleum-gas", amount = 30}}, results = {{type = "item", name = "sulfur", amount = 2}} },\n'
+			'  { type = "recipe", name = "iron-gear-wheel", ingredients = {{type = "item", name = "iron-plate", amount = 2}},'
+			' results = {{type = "item", name = "iron-gear-wheel", amount = 1}} },\n})\n',
 	}
 	for rel, text in files.items():
 		p = os.path.join(base, rel)
@@ -66,13 +75,14 @@ def make_fixture(base):
 
 
 def spec_of(path):
-	spec = {'engine': 'lualatex', 'expect': 'ok', 'log-contains': [], 'log-lacks': [], 'file-exists': [], 'file-absent': []}
+	spec = {'engine': 'lualatex', 'expect': 'ok', 'log-contains': [], 'log-lacks': [], 'file-exists': [], 'file-absent': [],
+		'pixels-gray': [], 'pixels-near': []}
 	for line in open(path, encoding='utf-8'):
 		m = re.match(r'%\s*test:\s*([\w-]+)\s*(>=|=)\s*(.*?)\s*$', line)
 		if not m:
 			continue
 		key, op, val = m.group(1), m.group(2), m.group(3)
-		if key in ('log-contains', 'log-lacks', 'file-exists', 'file-absent'):
+		if key in ('log-contains', 'log-lacks', 'file-exists', 'file-absent', 'pixels-gray', 'pixels-near'):
 			spec[key].append(val)
 		elif op == '>=':
 			spec[key + '>='] = int(val)
@@ -83,6 +93,17 @@ def spec_of(path):
 
 def tool(name):
 	return shutil.which(name)
+
+
+def page_pixels(pdf, page, work):
+	"""The RGB pixels of one page at 72 dpi, read from pdftoppm's binary PPM."""
+	stem = os.path.join(work, 'page-%d' % page)
+	subprocess.run(['pdftoppm', '-r', '72', '-f', str(page), '-l', str(page), '-singlefile', pdf, stem], capture_output=True)
+	if not os.path.exists(stem + '.ppm'):
+		return None
+	data = open(stem + '.ppm', 'rb').read()
+	m = re.match(rb'P6\s+(\d+)\s+(\d+)\s+(\d+)\s', data)
+	return data[m.end():] if m else None
 
 
 class Run:
@@ -186,6 +207,21 @@ def run_doc(path, run, verapdf, engines, without=()):
 			m = re.match(r'\s*(\d+) embedded files', out)
 			count = int(m.group(1)) if m else 0
 			run.check(name, count >= spec['attachments>='], f'{count} attachments, expected at least {spec["attachments>="]}')
+	if (spec['pixels-gray'] or spec['pixels-near']) and os.path.exists(pdf):
+		if not tool('pdftoppm'):
+			run.missing(name, 'pdftoppm')
+		else:
+			for page in spec['pixels-gray']:
+				px = page_pixels(pdf, int(page), work)
+				worst = max((max(px[i:i + 3]) - min(px[i:i + 3]) for i in range(0, len(px), 3)), default=0) if px else None
+				run.check(name, worst is not None and worst <= 12, f'page {page} is not all gray (a pixel differs by {worst} between channels)')
+			for want in spec['pixels-near']:
+				page, rgb, n = want.split()
+				r0, g0, b0 = (int(c) for c in rgb.split(','))
+				px = page_pixels(pdf, int(page), work) or b''
+				count = sum(1 for i in range(0, len(px), 3)
+					if abs(px[i] - r0) <= 16 and abs(px[i + 1] - g0) <= 16 and abs(px[i + 2] - b0) <= 16)
+				run.check(name, count >= int(n), f'page {page}: {count} pixels near {rgb}, expected at least {n}')
 	if spec.get('pdfua') == 'yes' and verapdf and os.path.exists(pdf):
 		out = subprocess.run([verapdf, '--flavour', 'ua2', pdf], capture_output=True, text=True).stdout
 		run.check(name, 'isCompliant="true"' in out, 'veraPDF: not PDF/UA-2 compliant')

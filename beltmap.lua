@@ -4343,7 +4343,7 @@ function M.production_describe(state)
 	if n.offshore > 0 then list[#list + 1] = count(n.offshore, 'offshore pump', 'offshore pumps') end
 	if n.building > 0 then
 		local each = {}
-		for _, b in ipairs(n.border) do each[#each + 1] = n.built[b] .. ' ' .. b:gsub('[%-_]', ' ') end
+		for _, b in ipairs(n.border) do each[#each + 1] = n.built[b] .. ' ' .. b:gsub('[%-_]', ' ') .. (n.built[b] > 1 and 's' or '') end
 		list[#list + 1] = count(n.building, 'other building', 'other buildings') .. ' (' .. table.concat(each, ', ') .. ')'
 	end
 	if n.box > 0 then list[#list + 1] = count(n.box, 'other entity', 'other entities') end
