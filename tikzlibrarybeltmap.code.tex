@@ -367,6 +367,12 @@
 	\path[draw=#1, line width=0.13\bmunit, rounded corners=0.08\bmunit] (-\bm@bw+0.2,-\bm@bh+0.2) rectangle (\bm@bw-0.2,\bm@bh-0.2);
 	\foreach \bm@x/\bm@y in {-1/-1,-1/1,1/-1} {\path[fill=bm-p-edge] (\bm@x*\bm@bw-\bm@x*0.42,\bm@y*\bm@bh-\bm@y*0.42) circle[radius=0.07];}
 	\foreach \bm@i in {1,...,#2} {\path[fill=bm-p-edge] (\bm@bw-0.22-\bm@i*0.2,\bm@bh-0.42) circle[radius=0.08];}}
+% a chest: a body in #1 with a band in #2 and a latch
+\def\bm@bchest#1#2{\path[bm machine, fill=#1, rounded corners=0.06\bmunit] (-\bm@bw,-\bm@bh) rectangle (\bm@bw,\bm@bh);
+	\path[fill=#2] (-\bm@bw+0.04,-0.07) rectangle (\bm@bw-0.04,0.07);
+	\path[fill=bm-p-edge] (-0.07,-0.1) rectangle (0.07,0.1);}
+% a turret's round base, in #1
+\def\bm@bturret#1{\path[fill=#1!30!bm-p-fill, draw=bm-p-edge, line width=0.06\bmunit] (0,0) circle[radius=\bm@bw];}
 % the outline of a captive biter spawner: a nest of lumps
 \def\bm@bblob{(0,0) circle[radius=1.85] (1.35,1.3) circle[radius=0.82] (-1.3,1.4) circle[radius=0.78] (1.45,-1.3) circle[radius=0.78] (-1.4,-1.3) circle[radius=0.82] (0,1.8) circle[radius=0.58] (1.85,0) circle[radius=0.55] (-1.85,0.1) circle[radius=0.58] (0.1,-1.85) circle[radius=0.55]}
 \tikzset{
@@ -499,6 +505,179 @@
 		\path[fill=bm-b-red] (-\bm@bw+0.15,-1.15) rectangle (-\bm@bw+0.32,1.55);
 		\path[fill=bm-p-edge] (0,1.3) +(0:0.34) -- +(60:0.34) -- +(120:0.34) -- +(180:0.34) -- +(240:0.34) -- +(300:0.34) -- cycle;
 		\path[fill=bm-b-red!55!black] (0,1.3) circle[radius=0.14];
+	},
+	% ----- mining: a drill puts out to the north
+	bm building burner-mining-drill/.code={\bm@bhouse{bm-b-stone!35!bm-p-fill}
+		\path[fill=bm-b-brick, draw=bm-p-edge, line width=0.04\bmunit] (0,-0.1) circle[radius=0.42];
+		\path[fill=bm-b-fire] (0,-0.1) circle[radius=0.16];
+		\path[fill=bm-p-edge] (-0.2,\bm@bh-0.12) rectangle (0.2,\bm@bh);
+	},
+	bm building electric-mining-drill/.code={\bm@bhouse{bm-b-steel!30!bm-p-fill}
+		\path[fill=bm-b-slate!45!bm-p-fill, draw=bm-p-edge, line width=0.05\bmunit] (0,-0.12) circle[radius=0.95];
+		\foreach \bm@a in {90,210,330} {\path[draw=bm-p-edge, line width=0.12\bmunit, line cap=round] (0,-0.12) -- ++(\bm@a:0.8);}
+		\path[fill=bm-p-edge] (0,-0.12) circle[radius=0.2];
+		\path[fill=bm-p-edge, rounded corners=0.04\bmunit] (-0.35,\bm@bh-0.22) rectangle (0.35,\bm@bh);
+		\path[fill=bm-b-glow] (\bm@bw-0.3,\bm@bh-0.3) circle[radius=0.1];
+	},
+	bm building big-mining-drill/.code={\bm@bhouse{bm-b-rust!25!bm-p-fill}
+		\path[fill=bm-b-slate!45!bm-p-fill, draw=bm-p-edge, line width=0.06\bmunit] (0,-0.2) circle[radius=1.75];
+		\foreach \bm@a in {45,135,225,315} {\path[draw=bm-p-edge, line width=0.2\bmunit, line cap=round] (0,-0.2) -- ++(\bm@a:1.5);}
+		\path[fill=bm-b-hazard, draw=bm-p-edge, line width=0.05\bmunit] (0,-0.2) circle[radius=0.45];
+		\path[fill=bm-p-edge, rounded corners=0.05\bmunit] (-0.5,\bm@bh-0.3) rectangle (0.5,\bm@bh);
+	},
+	% a pumpjack: a beam over a base, its crude oil out at the north-east corner
+	bm building pumpjack/.code={\bm@bhouse{bm-b-moss!30!bm-p-fill}
+		\path[fill=bm-b-slate, draw=bm-p-edge, line width=0.04\bmunit, rounded corners=0.06\bmunit] (-1.05,-0.16) rectangle (0.75,0.16);
+		\path[fill=bm-b-hazard, draw=bm-p-edge, line width=0.04\bmunit] (-1.05,0) circle[radius=0.3];
+		\path[fill=bm-p-edge] (0.1,0) circle[radius=0.12];
+		\bm@bport{1}{\bm@bh-0.16}
+	},
+	% an offshore pump: an intake into the water ahead of it, its fluid out behind
+	bm building offshore-pump/.code={
+		\path[fill=bm-b-glass!45!bm-p-fill, draw=bm-p-edge, line width=0.04\bmunit] (-0.3,0.1) rectangle (0.3,0.5);
+		\path[bm machine, fill=bm-b-steel!40!bm-p-fill, rounded corners=0.06\bmunit] (-0.34,-0.5) rectangle (0.34,0.18);
+		\path[fill=bm-p-edge] (-0.12,-0.3) rectangle (0.12,0);
+	},
+	% ----- power
+	bm building boiler/.code={\bm@bhouse{bm-b-brick!30!bm-p-fill}
+		\path[fill=bm-p-edge, rounded corners=0.04\bmunit] (-0.5,-0.5) rectangle (0.5,0.1);
+		\path[fill=bm-b-fire] (-0.36,-0.38) rectangle (0.36,-0.02);
+		\bm@bport{0}{\bm@bh-0.16}\bm@bport{-\bm@bw+0.16}{-0.5}\bm@bport{\bm@bw-0.16}{-0.5}
+	},
+	bm building heat-exchanger/.code={\bm@bhouse{bm-b-red!22!bm-p-fill}
+		\foreach \bm@x in {-0.5,-0.25,0,0.25,0.5} {\path[fill=bm-b-red] (\bm@x-0.06,-0.55) rectangle (\bm@x+0.06,0.05);}
+		\bm@bport{0}{\bm@bh-0.16}\bm@bport{-\bm@bw+0.16}{-0.5}\bm@bport{\bm@bw-0.16}{-0.5}
+	},
+	bm building steam-engine/.code={\bm@bhouse{bm-b-steel!30!bm-p-fill}
+		\path[fill=bm-b-slate!50!bm-p-fill, draw=bm-p-edge, line width=0.05\bmunit] (0,0.6) circle[radius=0.9];
+		\path[fill=bm-p-edge] (0,0.6) circle[radius=0.22];
+		\path[fill=bm-b-drum, draw=bm-p-edge, line width=0.04\bmunit, rounded corners=0.05\bmunit] (-0.4,-1.9) rectangle (0.4,-0.5);
+		\bm@bport{0}{\bm@bh-0.16}\bm@bport{0}{-\bm@bh+0.16}
+	},
+	bm building steam-turbine/.code={\bm@bhouse{bm-b-slate!30!bm-p-fill}
+		\path[fill=bm-b-drum, draw=bm-p-edge, line width=0.05\bmunit, rounded corners=0.3\bmunit] (-0.7,-1.8) rectangle (0.7,1.8);
+		\foreach \bm@y in {-1.2,-0.6,0,0.6,1.2} {\path[fill=bm-p-edge] (-0.7,\bm@y-0.05) rectangle (0.7,\bm@y+0.05);}
+		\bm@bport{0}{\bm@bh-0.16}\bm@bport{0}{-\bm@bh+0.16}
+	},
+	bm building nuclear-reactor/.code={\bm@bhouse{bm-b-slate!30!bm-p-fill}
+		\path[fill=bm-p-edge] (0,0) circle[radius=1.3];
+		\path[fill=bm-b-glow] (0,0) circle[radius=1.05];
+		\foreach \bm@a in {0,90,180,270} {\path[fill=bm-b-red, rotate=\bm@a] (\bm@bw-0.36,-0.4) rectangle (\bm@bw,0.4);}
+	},
+	bm building heat-pipe/.code={
+		\path[fill=bm-b-red!70!bm-p-edge, rounded corners=0.08\bmunit] (-\bm@bw,-\bm@bh) rectangle (\bm@bw,\bm@bh);
+		\path[fill=bm-b-molten] (-0.12,-0.3) rectangle (0.12,0.3);
+	},
+	bm building solar-panel/.code={
+		\path[fill=bm-b-dome!55!bm-p-edge, draw=bm-p-edge, line width=0.05\bmunit] (-\bm@bw,-\bm@bh) rectangle (\bm@bw,\bm@bh);
+		\foreach \bm@k in {-0.7,0,0.7} {\path[draw=bm-b-ice!60!bm-p-fill, line width=0.03\bmunit] (\bm@k,-\bm@bh) -- (\bm@k,\bm@bh) (-\bm@bw,\bm@k) -- (\bm@bw,\bm@k);}
+	},
+	bm building accumulator/.code={\bm@bhouse{bm-b-steel!25!bm-p-fill}
+		\foreach \bm@x in {-0.4,0.4} {\path[fill=bm-b-drum, draw=bm-p-edge, line width=0.04\bmunit] (\bm@x,0) circle[radius=0.33]; \path[fill=bm-b-red] (\bm@x,0) circle[radius=0.12];}
+	},
+	% ----- storage
+	bm building wooden-chest/.code={\bm@bchest{bm-b-brick!70!bm-p-fill}{bm-b-brick!60!bm-p-edge}},
+	bm building iron-chest/.code={\bm@bchest{bm-b-steel!60!bm-p-fill}{bm-b-steel!50!bm-p-edge}},
+	bm building steel-chest/.code={\bm@bchest{bm-b-slate!60!bm-p-fill}{bm-b-slate!50!bm-p-edge}},
+	bm building active-provider-chest/.code={\bm@bchest{bm-b-steel!40!bm-p-fill}{bm-b-purple}},
+	bm building passive-provider-chest/.code={\bm@bchest{bm-b-steel!40!bm-p-fill}{bm-b-red}},
+	bm building storage-chest/.code={\bm@bchest{bm-b-steel!40!bm-p-fill}{bm-b-hazard}},
+	bm building buffer-chest/.code={\bm@bchest{bm-b-steel!40!bm-p-fill}{bm-b-green}},
+	bm building requester-chest/.code={\bm@bchest{bm-b-steel!40!bm-p-fill}{bm-b-dome}},
+	% a storage tank, round, with its fluid connections at two corners
+	bm building storage-tank/.code={
+		\bm@bport{-1}{\bm@bh-0.16}\bm@bport{-\bm@bw+0.16}{1}\bm@bport{1}{-\bm@bh+0.16}\bm@bport{\bm@bw-0.16}{-1}
+		\path[fill=bm-b-drum!45!bm-p-fill, draw=bm-p-edge, line width=0.065\bmunit] (0,0) circle[radius=\bm@bw-0.12];
+		\path[draw=bm-p-edge, line width=0.04\bmunit] (0,0) circle[radius=0.75];
+	},
+	% ----- defense
+	bm building stone-wall/.code={
+		\path[fill=bm-b-stone!55!bm-p-edge, rounded corners=0.04\bmunit] (-0.5,-0.5) rectangle (0.5,0.5);
+		\path[draw=bm-p-edge, line width=0.03\bmunit] (-0.5,0) -- (0.5,0) (0,0) -- (0,0.5) (-0.25,0) -- (-0.25,-0.5) (0.25,0) -- (0.25,-0.5);
+	},
+	bm building gate/.code={
+		\path[fill=bm-b-hazard, draw=bm-p-edge, line width=0.04\bmunit] (-0.5,-0.3) rectangle (0.5,0.3);
+		\foreach \bm@x in {-0.45,-0.15,0.15} {\path[fill=bm-p-edge] (\bm@x,-0.3) -- (\bm@x+0.15,-0.3) -- (\bm@x+0.3,0.3) -- (\bm@x+0.15,0.3) -- cycle;}
+	},
+	bm building gun-turret/.code={\bm@bturret{bm-b-hazard}
+		\path[fill=bm-p-edge, rounded corners=0.04\bmunit] (-0.12,0) rectangle (0.12,\bm@bh+0.05);
+		\path[fill=bm-b-hazard, draw=bm-p-edge, line width=0.05\bmunit] (0,0) circle[radius=0.38];
+	},
+	bm building laser-turret/.code={\bm@bturret{bm-b-steel}
+		\path[fill=bm-p-edge, rounded corners=0.04\bmunit] (-0.1,0) rectangle (0.1,\bm@bh);
+		\path[fill=bm-b-steel, draw=bm-p-edge, line width=0.05\bmunit] (0,0) circle[radius=0.38];
+		\path[fill=bm-b-red] (0,0) circle[radius=0.16];
+	},
+	bm building flamethrower-turret/.code={\bm@bhouse{bm-b-rust!30!bm-p-fill}
+		\path[fill=bm-p-edge, rounded corners=0.04\bmunit] (-0.12,0) rectangle (0.12,\bm@bh+0.05);
+		\path[fill=bm-b-rust, draw=bm-p-edge, line width=0.05\bmunit] (0,0) circle[radius=0.42];
+		\path[fill=bm-b-fire] (0,0) circle[radius=0.16];
+		\bm@bport{-0.5}{-\bm@bh+0.16}\bm@bport{0.5}{-\bm@bh+0.16}
+	},
+	bm building artillery-turret/.code={\bm@bturret{bm-b-moss}
+		\path[fill=bm-p-edge, rounded corners=0.05\bmunit] (-0.15,0) rectangle (0.15,\bm@bh+0.3);
+		\path[fill=bm-b-moss, draw=bm-p-edge, line width=0.05\bmunit] (0,0) circle[radius=0.62];
+	},
+	bm building rocket-turret/.code={\bm@bturret{bm-b-red}
+		\path[fill=bm-b-red!60!bm-p-fill, draw=bm-p-edge, line width=0.05\bmunit, rounded corners=0.08\bmunit] (-0.6,-0.6) rectangle (0.6,0.6);
+		\foreach \bm@x in {-0.28,0.28} {\foreach \bm@y in {-0.28,0.28} {\path[fill=bm-p-edge] (\bm@x,\bm@y) circle[radius=0.17];}}
+	},
+	bm building tesla-turret/.code={\bm@bturret{bm-b-dome}
+		\foreach \bm@r in {1.1,0.75,0.4} {\path[draw=bm-b-dome, line width=0.08\bmunit] (0,0) circle[radius=\bm@r];}
+		\path[fill=bm-b-ice, draw=bm-p-edge, line width=0.04\bmunit] (0,0) circle[radius=0.22];
+	},
+	bm building radar/.code={\bm@bhouse{bm-b-steel!25!bm-p-fill}
+		\path[fill=bm-b-drum, draw=bm-p-edge, line width=0.05\bmunit] (0,0) ellipse[x radius=1.05, y radius=0.55];
+		\path[fill=bm-p-edge] (0,0) circle[radius=0.14];
+	},
+	bm building roboport/.code={\bm@bhouse{bm-b-steel!30!bm-p-fill}
+		\path[fill=bm-b-slate!50!bm-p-fill, draw=bm-p-edge, line width=0.05\bmunit] (-1,-1) rectangle (1,1);
+		\path[draw=bm-b-hazard, line width=0.1\bmunit] (-0.6,0) -- (0.6,0) (0,-0.6) -- (0,0.6);
+		\foreach \bm@x/\bm@y in {-1/-1,-1/1,1/-1,1/1} {\path[fill=bm-b-glow] (\bm@x*1.4,\bm@y*1.4) circle[radius=0.12];}
+	},
+	bm building small-lamp/.code={
+		\path[fill=bm-b-flame, draw=bm-p-edge, line width=0.04\bmunit] (0,0) circle[radius=0.3];
+	},
+	% ----- rails: a straight rail facing north runs north and south, across its whole 2 tiles so
+	% that neighbors meet
+	bm building straight-rail/.code={
+		\foreach \bm@y in {-0.75,-0.25,0.25,0.75} {\path[fill=bm-b-brick!70!bm-p-fill] (-0.8,\bm@y-0.1) rectangle (0.8,\bm@y+0.1);}
+		\path[draw=bm-p-edge, line width=0.1\bmunit] (-0.5,-1) -- (-0.5,1) (0.5,-1) -- (0.5,1);
+	},
+	bm building train-stop/.code={
+		\path[fill=bm-b-steel!40!bm-p-fill, draw=bm-p-edge, line width=0.05\bmunit] (-\bm@bw,-\bm@bh) rectangle (-\bm@bw+0.5,\bm@bh);
+		\path[fill=bm-b-red, draw=bm-p-edge, line width=0.04\bmunit] (-\bm@bw+0.25,0.3) circle[radius=0.3];
+		\path[fill=white] (-\bm@bw+0.07,0.24) rectangle (-\bm@bw+0.43,0.36);
+	},
+	% ----- space platforms
+	bm building asteroid-collector/.code={
+		\path[fill=bm-b-slate!35!bm-p-fill, draw=bm-p-edge, line width=0.06\bmunit] (-\bm@bw,-\bm@bh) -- (\bm@bw,-\bm@bh) -- (\bm@bw,0) arc[start angle=0, end angle=180, radius=\bm@bw] -- cycle;
+		\foreach \bm@a in {60,90,120} {\path[draw=bm-p-edge, line width=0.1\bmunit, line cap=round] (0,0) -- ++(\bm@a:1.2);}
+		\path[fill=bm-b-hazard, draw=bm-p-edge, line width=0.04\bmunit] (0,0) circle[radius=0.3];
+	},
+	bm building thruster/.code={\bm@bhouse{bm-b-slate!30!bm-p-fill}
+		\path[fill=bm-p-edge] (-1.1,-\bm@bh) -- (-0.55,-0.4) -- (0.55,-0.4) -- (1.1,-\bm@bh) -- cycle;
+		\path[fill=bm-b-molten] (-0.8,-\bm@bh) -- (-0.4,-0.7) -- (0.4,-0.7) -- (0.8,-\bm@bh) -- cycle;
+		\path[fill=bm-b-steel, draw=bm-p-edge, line width=0.04\bmunit] (0,0.9) circle[radius=0.6];
+		\bm@bport{-\bm@bw+0.16}{-2}\bm@bport{-\bm@bw+0.16}{0}\bm@bport{\bm@bw-0.16}{-2}\bm@bport{\bm@bw-0.16}{0}
+	},
+	bm building cargo-bay/.code={\bm@bhouse{bm-b-steel!30!bm-p-fill}
+		\foreach \bm@x in {-0.8,0.8} {\foreach \bm@y in {-0.8,0.8} {\path[fill=bm-b-slate!50!bm-p-fill, draw=bm-p-edge, line width=0.04\bmunit] (\bm@x-0.6,\bm@y-0.6) rectangle (\bm@x+0.6,\bm@y+0.6);}}
+	},
+	bm building space-platform-hub/.code={\bm@bhouse{bm-b-steel!30!bm-p-fill}
+		\foreach \bm@a in {0,90,180,270} {\path[fill=bm-b-hazard!60!bm-p-fill, draw=bm-p-edge, line width=0.05\bmunit, rotate=\bm@a] (2.2,-0.9) rectangle (3.5,0.9);}
+		\path[fill=bm-b-dome!40!white, draw=bm-p-edge, line width=0.07\bmunit] (0,0) circle[radius=1.8];
+		\path[fill=bm-p-edge] (0,0) circle[radius=0.4];
+	},
+	bm building agricultural-tower/.code={
+		\path[fill=bm-b-green!35!bm-p-fill, draw=bm-p-edge, line width=0.06\bmunit] (0,0) circle[radius=\bm@bw];
+		\foreach \bm@a in {45,135,225,315} {\path[draw=bm-b-green, line width=0.12\bmunit, line cap=round] (0,0) -- ++(\bm@a:1.05);}
+		\path[fill=bm-b-slate, draw=bm-p-edge, line width=0.04\bmunit] (0,0) circle[radius=0.35];
+	},
+	bm building heating-tower/.code={\bm@bhouse{bm-b-slate!35!bm-p-fill}
+		\path[fill=bm-p-edge] (0,0) circle[radius=0.95];
+		\path[fill=bm-b-molten] (0,0) circle[radius=0.7];
+		\path[fill=bm-b-flame] (0,0) circle[radius=0.35];
 	},
 	% A pump, in the pipes' colors: a housing with a window, a lamp that points the way it pumps,
 	% and a bolt at each end.

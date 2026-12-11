@@ -70,16 +70,16 @@ return {
 	{ 'layout file: a size keeps the coordinates, and unknown entities', function()
 		local L = layout([[{"size": [6, 4], "entities": [
 			{"name": "fast-transport-belt", "x": 2, "y": 1, "dir": "E"},
-			{"name": "wooden-chest", "x": 4, "y": 1, "size": [1, 1]},
-			{"name": "storage-tank", "x": 0, "y": 0}]}]])
+			{"name": "constant-combinator", "x": 4, "y": 1, "size": [1, 1]},
+			{"name": "decider-combinator", "x": 0, "y": 0}]}]])
 		T.eq(L.w, 6)
 		T.eq(L.h, 4)
 		T.eq(L.cells['2,1'].tier, 'red')
 		local box = things(L, 'box')[1]
-		T.eq(box.name, 'wooden-chest')
+		T.eq(box.name, 'constant-combinator')
 		T.eq(box.x, 4)
 		T.eq(#L.skipped, 1)
-		T.eq(L.skipped[1], 'storage-tank')
+		T.eq(L.skipped[1], 'decider-combinator')
 	end },
 	{ 'layout file: without a size, the layout starts at its top left entity', function()
 		local L = layout([[{"entities": [
@@ -96,7 +96,7 @@ return {
 		fails(function() layout('{"entities": [{"name": "transport-belt", "x": 0, "y": 0}]}') end, 'needs "dir"')
 		fails(function() layout('{"entities": [{"name": "inserter", "x": 0, "y": 0, "dir": "Q"}]}') end, '"dir" is N, E, S or W')
 		fails(function() layout('{"entities": [{"name": "inserter", "y": 0, "dir": "N"}]}') end, 'no column "x"')
-		fails(function() layout('{"entities": [{"name": "storage-tank", "x": 0, "y": 0}]}') end, 'no entity beltmap draws')
+		fails(function() layout('{"entities": [{"name": "decider-combinator", "x": 0, "y": 0}]}') end, 'no entity beltmap draws')
 		fails(function() layout('{"repeat": {"rows": 0}, "entities": [{"name": "beacon", "x": 0, "y": 0}]}') end, '"repeat" is {"rows": p}')
 		fails(function() layout('{"entities": [{"name": "underground-belt", "x": 0, "y": 0, "dir": "E", "type": "in"}]}') end, '"type" is input or output')
 	end },
@@ -182,7 +182,7 @@ return {
 			use_filters = true, filters = { { index = 1, name = 'coal' } } }
 		ents[#ents + 1] = { name = 'substation', position = { x = 9, y = 1 } }
 		ents[#ents + 1] = { name = 'medium-electric-pole', position = { x = 5.5, y = 1.5 } }
-		ents[#ents + 1] = { name = 'storage-tank', position = { x = 1.5, y = 6.5 } }
+		ents[#ents + 1] = { name = 'decider-combinator', position = { x = 1.5, y = 6.5 } }
 		local L = bm.layout_from_text(blueprint(ents), nil, {})
 		T.ok(L.production)
 		T.eq(L.numbering, 16)
@@ -457,6 +457,73 @@ return {
 			local piece, keys = bm.pipe_network(B.things)
 			T.eq(#keys, 4)
 		end
+	end },
+	{ 'other buildings: sizes, the way they face, old names, and the description', function()
+		local L = layout([[{"entities": [
+			{"name": "boiler", "x": 0, "y": 0, "dir": "E"}, {"name": "steam-engine", "x": 3, "y": 0},
+			{"name": "logistic-chest-requester", "x": 7, "y": 0}, {"name": "electric-mining-drill", "x": 8, "y": 0, "modules": ["speed-module"]},
+			{"name": "straight-rail", "x": 12, "y": 0, "dir": "E"}]}]])
+		local b = things(L, 'building')
+		T.eq(#b, 5)
+		T.eq(b[1].w .. 'x' .. b[1].h, '2x3', 'a boiler facing east lies on its side')
+		T.eq(b[2].w .. 'x' .. b[2].h, '3x5')
+		T.eq(b[3].name, 'requester-chest', 'a 1.1 name')
+		T.eq(#b[4].modules, 1, 'a drill holds modules')
+		local s = picture(L)
+		T.ok(has(s, '{bm building={boiler}{3}{2}};'), 'drawn facing north and turned')
+		T.ok(has(s, '{bm building={requester-chest}{1}{1}};'))
+		T.ok(has(bm.describe(bm.prepare(L, {})), '5 other buildings (1 boiler, 1 electric mining drill, 1 requester chest, 1 steam engine, 1 straight rail)'),
+			bm.describe(bm.prepare(L, {})))
+		-- in a blueprint, a diagonal rail is left out
+		local B = bm.layout_from_text(blueprint({ { entity_number = 1, name = 'straight-rail', position = { x = 1, y = 1 }, direction = 0 },
+			{ entity_number = 2, name = 'straight-rail', position = { x = 5, y = 1 }, direction = 2 },
+			{ entity_number = 3, name = 'storage-tank', position = { x = 9.5, y = 1.5 }, direction = 4 } }), 'blueprint', {})
+		local bb = things(B, 'building')
+		T.eq(#bb, 2)
+		T.eq(B.skipped[1], 'straight-rail')
+		T.eq(bb[2].facing, 1)
+	end },
+	{ 'fluid boxes: buildings that hold one fluid, a tank it passes through, and machines that close theirs', function()
+		local L = layout([[{"entities": [
+			{"name": "offshore-pump", "x": 0, "y": 0}, {"name": "pipe", "x": 0, "y": 1}, {"name": "pipe", "x": 0, "y": 2},
+			{"name": "boiler", "x": 1, "y": 1}, {"name": "pipe", "x": 2, "y": 0},
+			{"name": "pumpjack", "x": 6, "y": 0}, {"name": "pipe", "x": 8, "y": -1}, {"name": "pipe", "x": 9, "y": -1},
+			{"name": "storage-tank", "x": 10, "y": -1}, {"name": "pipe", "x": 13, "y": 1},
+			{"name": "assembling-machine-2", "x": 15, "y": 0}, {"name": "pipe", "x": 16, "y": -1},
+			{"name": "chemical-plant", "x": 19, "y": 0, "recipe": "sulfur"}, {"name": "pipe", "x": 19, "y": -1}]}]])
+		local piece = bm.pipe_network(L.things)
+		local function at(x, y) return x .. ',' .. (y + 1) end
+		T.eq(piece[at(0, 2)].fluid, 'water', 'an offshore pump gives water, into the boiler')
+		T.eq(#piece[at(0, 2)].arms, 2, 'into the boiler')
+		T.eq(piece[at(2, 0)].fluid, 'steam', 'out of the boiler')
+		T.eq(piece[at(8, -1)].fluid, 'crude-oil', 'a pumpjack gives crude oil')
+		T.eq(piece[at(13, 1)].fluid, 'crude-oil', 'through the tank, corner to corner')
+		T.eq(#piece[at(16, -1)].arms, 0, 'a machine without a recipe closes its fluid boxes')
+		T.eq(#piece[at(19, -1)].arms, 1, 'a chemical plant keeps them')
+		-- with the game's data, a recipe's fluids fill its machine's boxes, and a recipe without
+		-- fluids closes them
+		local dir = T.root .. '/tests/tmp/factorio-recipes'
+		T.mkdirs(dir .. '/base/prototypes/recipe')
+		T.mkdirs(dir .. '/base/graphics/icons')
+		T.write(dir .. '/base/prototypes/recipe/recipe.lua', 'data:extend({\n' ..
+			'  { type = "recipe", name = "sulfur", ingredients = {{type = "fluid", name = "water", amount = 30}, {type = "fluid", name = "petroleum-gas", amount = 30}},\n' ..
+			'    results = {{type = "item", name = "sulfur", amount = 2}} },\n' ..
+			'  { type = "recipe", name = "gear", ingredients = {{type = "item", name = "iron-plate", amount = 2}}, results = {{type = "item", name = "gear", amount = 1}} },\n' ..
+			'  { type = "recipe", name = "fluid-gear", ingredients = {{type = "item", name = "gear", amount = 1}}, results = {{type = "fluid", name = "lubricant", amount = 10}} },\n})\n')
+		bm.icon_opts = { data = dir }
+		local rf = bm.recipe_fluids('sulfur')
+		T.eq(table.concat(rf.ins, ' '), 'water petroleum-gas')
+		T.eq(#rf.outs, 0)
+		local M2 = layout([[{"entities": [
+			{"name": "chemical-plant", "x": 0, "y": 1, "recipe": "sulfur"}, {"name": "pipe", "x": 0, "y": 0}, {"name": "pipe", "x": 2, "y": 0, "dir": "N"},
+			{"name": "assembling-machine-2", "x": 4, "y": 1, "recipe": "gear"}, {"name": "pipe", "x": 5, "y": 0},
+			{"name": "assembling-machine-3", "x": 8, "y": 1, "recipe": "fluid-gear"}, {"name": "pipe", "x": 9, "y": 4}]}]])
+		local p2 = bm.pipe_network(M2.things)
+		T.eq(p2['0,0'].fluid, 'water', 'the first fluid ingredient in the first input')
+		T.eq(p2['2,0'].fluid, 'petroleum-gas')
+		T.eq(#p2['5,0'].arms, 0, 'a recipe without fluids closes them')
+		T.eq(p2['9,4'].fluid, 'lubricant', 'a fluid result in the output')
+		bm.icon_opts = nil
 	end },
 	{ 'describe and caption', function()
 		local st = bm.prepare(T.example('circuits.json'), {})

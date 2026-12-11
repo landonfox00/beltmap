@@ -262,9 +262,9 @@ local function from_tile_rows(rows)
 	return L
 end
 
--- Whether the way an entity faces matters to its picture: a machine's, a pipe to ground's or a
--- pump's.
-local function has_facing(kind, sub) return kind == 'machine' or (kind == 'pipe' and sub ~= 'pipe') end
+-- Whether the way an entity faces matters to its picture: a machine's, another building's, or a
+-- pipe to ground's, a pump's or an offshore pump's.
+local function has_facing(kind, sub) return kind == 'machine' or kind == 'building' or (kind == 'pipe' and sub ~= 'pipe') end
 
 -- A quarter turn counterclockwise, turns times.  The tile in column x, row y goes to column y,
 -- row w - 1 - x; a production layout's other entities, lane items and repeat turn with it.
@@ -374,9 +374,28 @@ local MACHINE_SIZE = {
 	['biochamber'] = 3, ['foundry'] = 5, ['electromagnetic-plant'] = 4, ['cryogenic-plant'] = 5,
 	['crusher'] = { 2, 3 }, ['recycler'] = { 2, 4 }, ['captive-biter-spawner'] = 5, ['biolab'] = 5,
 }
+-- Other buildings: mining, power, storage, defense, rails and space platforms, with their size
+-- facing north as for machines.  They have no recipe; a mining drill may hold modules.
+local BUILDING_SIZE = {
+	['burner-mining-drill'] = 2, ['electric-mining-drill'] = 3, ['big-mining-drill'] = 5, ['pumpjack'] = 3,
+	['boiler'] = { 3, 2 }, ['steam-engine'] = { 3, 5 }, ['steam-turbine'] = { 3, 5 }, ['heat-exchanger'] = { 3, 2 },
+	['nuclear-reactor'] = 5, ['heat-pipe'] = 1, ['solar-panel'] = 3, ['accumulator'] = 2,
+	['wooden-chest'] = 1, ['iron-chest'] = 1, ['steel-chest'] = 1, ['active-provider-chest'] = 1, ['passive-provider-chest'] = 1,
+	['storage-chest'] = 1, ['buffer-chest'] = 1, ['requester-chest'] = 1, ['storage-tank'] = 3,
+	['stone-wall'] = 1, ['gate'] = 1, ['gun-turret'] = 2, ['laser-turret'] = 2, ['flamethrower-turret'] = { 2, 3 },
+	['artillery-turret'] = 3, ['rocket-turret'] = 3, ['tesla-turret'] = 4, ['radar'] = 3, ['roboport'] = 4, ['small-lamp'] = 1,
+	['straight-rail'] = 2, ['train-stop'] = 2,
+	['asteroid-collector'] = 3, ['thruster'] = { 4, 5 }, ['cargo-bay'] = 4, ['space-platform-hub'] = 8,
+	['agricultural-tower'] = 3, ['heating-tower'] = 3,
+}
+-- Factorio 1.1's names of the logistic chests
+local OLD_NAME = { ['logistic-chest-active-provider'] = 'active-provider-chest', ['logistic-chest-passive-provider'] = 'passive-provider-chest',
+	['logistic-chest-storage'] = 'storage-chest', ['logistic-chest-buffer'] = 'buffer-chest', ['logistic-chest-requester'] = 'requester-chest' }
 local POLE_SIZE = { ['small-electric-pole'] = 1, ['medium-electric-pole'] = 1, ['big-electric-pole'] = 2, ['substation'] = 2 }
 -- Pipes: the plain pipe, the pipe to ground (one end of an underground pipe) and the pump, 1 by 2.
-local PIPE_KIND = { ['pipe'] = { 'pipe', 1, 1 }, ['pipe-to-ground'] = { 'underground', 1, 1 }, ['pump'] = { 'pump', 1, 2 } }
+-- An offshore pump is one tile, open on the side away from the water.
+local PIPE_KIND = { ['pipe'] = { 'pipe', 1, 1 }, ['pipe-to-ground'] = { 'underground', 1, 1 }, ['pump'] = { 'pump', 1, 2 },
+	['offshore-pump'] = { 'offshore', 1, 1 } }
 -- The kind of an inserter, which picks its color.  Factorio 1.1's filter inserters became 2.0's
 -- fast and bulk inserters, and its stack inserter 2.0's bulk inserter (the blueprint reader sees
 -- to that one).
@@ -386,17 +405,35 @@ local INSERTER_TIER = { ['burner-inserter'] = 'burner', ['inserter'] = 'basic', 
 -- The kinds in the legend, in the game's order.
 local INSERTER_KINDS = { { 'burner', 'burner inserter' }, { 'basic', 'inserter' }, { 'long', 'long-handed inserter' },
 	{ 'fast', 'fast inserter' }, { 'bulk', 'bulk inserter' }, { 'stack', 'stack inserter' }, { 'other', 'other inserter' } }
--- The fluid connections of the crafting machines that have them, facing north, as in the game's
--- data: the tile inside the machine (from its center) and the side the connection leaves by.
-local PORTS = {
-	['assembling-machine-2'] = { { 0, -1, 'N' }, { 0, 1, 'S' } },
-	['assembling-machine-3'] = { { 0, -1, 'N' }, { 0, 1, 'S' } },
-	['chemical-plant'] = { { -1, -1, 'N' }, { 1, -1, 'N' }, { -1, 1, 'S' }, { 1, 1, 'S' } },
-	['oil-refinery'] = { { -1, 2, 'S' }, { 1, 2, 'S' }, { -2, -2, 'N' }, { 0, -2, 'N' }, { 2, -2, 'N' } },
-	['foundry'] = { { -1, 2, 'S' }, { 1, 2, 'S' }, { -1, -2, 'N' }, { 1, -2, 'N' } },
-	['electromagnetic-plant'] = { { -1.5, 0.5, 'W' }, { 1.5, -0.5, 'E' }, { 0.5, 1.5, 'S' }, { -0.5, -1.5, 'N' } },
-	['cryogenic-plant'] = { { -2, 2, 'S' }, { 0, 2, 'S' }, { 2, 2, 'S' }, { -2, -2, 'N' }, { 0, -2, 'N' }, { 2, -2, 'N' } },
-	['biochamber'] = { { -1, -1, 'N' }, { 1, -1, 'N' }, { 1, 1, 'S' }, { -1, 1, 'S' } },
+-- The fluid boxes of the entities that have them, facing north, as in the game's data.  boxes
+-- lists them in order: 'in' and 'out' are a crafting machine's, which its recipe's fluids fill in
+-- order; a fluid is a box that holds that fluid only; an empty box (a storage tank's) holds what
+-- the pipes bring.  ports gives each fluid connection: the tile inside the entity (from its
+-- center), the side the connection leaves by, and its box.  Fluid passes through a box with two
+-- connections.  closes: the game closes the boxes when the recipe takes no fluid.
+local FLUID = {
+	['assembling-machine-2'] = { boxes = { 'in', 'out' }, ports = { { 0, -1, 'N', 1 }, { 0, 1, 'S', 2 } }, closes = true },
+	['assembling-machine-3'] = { boxes = { 'in', 'out' }, ports = { { 0, -1, 'N', 1 }, { 0, 1, 'S', 2 } }, closes = true },
+	['chemical-plant'] = { boxes = { 'in', 'in', 'out', 'out' },
+		ports = { { -1, -1, 'N', 1 }, { 1, -1, 'N', 2 }, { -1, 1, 'S', 3 }, { 1, 1, 'S', 4 } } },
+	['oil-refinery'] = { boxes = { 'in', 'in', 'out', 'out', 'out' },
+		ports = { { -1, 2, 'S', 1 }, { 1, 2, 'S', 2 }, { -2, -2, 'N', 3 }, { 0, -2, 'N', 4 }, { 2, -2, 'N', 5 } } },
+	['foundry'] = { boxes = { 'in', 'in', 'out', 'out' },
+		ports = { { -1, 2, 'S', 1 }, { 1, 2, 'S', 2 }, { -1, -2, 'N', 3 }, { 1, -2, 'N', 4 } }, closes = true },
+	['electromagnetic-plant'] = { boxes = { 'in', 'in', 'out', 'out' },
+		ports = { { -1.5, 0.5, 'W', 1 }, { 1.5, -0.5, 'E', 2 }, { 0.5, 1.5, 'S', 3 }, { -0.5, -1.5, 'N', 4 } }, closes = true },
+	['cryogenic-plant'] = { boxes = { 'in', 'in', 'in', 'out', 'out', 'out' },
+		ports = { { -2, 2, 'S', 1 }, { 0, 2, 'S', 2 }, { 2, 2, 'S', 3 }, { -2, -2, 'N', 4 }, { 0, -2, 'N', 5 }, { 2, -2, 'N', 6 } }, closes = true },
+	['biochamber'] = { boxes = { 'in', 'in', 'out', 'out' },
+		ports = { { -1, -1, 'N', 1 }, { 1, -1, 'N', 2 }, { 1, 1, 'S', 3 }, { -1, 1, 'S', 4 } }, closes = true },
+	['boiler'] = { boxes = { 'water', 'steam' }, ports = { { -1, 0.5, 'W', 1 }, { 1, 0.5, 'E', 1 }, { 0, -0.5, 'N', 2 } } },
+	['heat-exchanger'] = { boxes = { 'water', 'steam' }, ports = { { -1, 0.5, 'W', 1 }, { 1, 0.5, 'E', 1 }, { 0, -0.5, 'N', 2 } } },
+	['steam-engine'] = { boxes = { 'steam' }, ports = { { 0, 2, 'S', 1 }, { 0, -2, 'N', 1 } } },
+	['steam-turbine'] = { boxes = { 'steam' }, ports = { { 0, 2, 'S', 1 }, { 0, -2, 'N', 1 } } },
+	['storage-tank'] = { boxes = { '' }, ports = { { -1, -1, 'N', 1 }, { -1, -1, 'W', 1 }, { 1, 1, 'E', 1 }, { 1, 1, 'S', 1 } } },
+	['pumpjack'] = { boxes = { 'crude-oil' }, ports = { { 1, -1, 'N', 1 } } },
+	['thruster'] = { boxes = { 'thruster-fuel', 'thruster-oxidizer' },
+		ports = { { -1.5, -2, 'W', 1 }, { 1.5, 0, 'E', 1 }, { 1.5, -2, 'E', 2 }, { -1.5, 0, 'W', 2 } } },
 }
 
 -- kind, width, height (facing north), reach and pipe kind of an entity name that is not a belt,
@@ -405,6 +442,9 @@ local function thing_kind(name)
 	local m = MACHINE_SIZE[name]
 	if type(m) == 'table' then return 'machine', m[1], m[2] end
 	if m then return 'machine', m, m end
+	m = BUILDING_SIZE[name]
+	if type(m) == 'table' then return 'building', m[1], m[2] end
+	if m then return 'building', m, m end
 	if name == 'beacon' then return 'beacon', 3, 3 end
 	if POLE_SIZE[name] then return 'pole', POLE_SIZE[name], POLE_SIZE[name] end
 	local pk = PIPE_KIND[name]
@@ -490,8 +530,12 @@ function M.blueprint_layout(bp, numbering)
 		end
 		local raw = math.tointeger(e.direction or 0) or 0
 		local tk, tw, th, reach, sub = nil, nil, nil, nil, nil
-		if kind == nil then tk, tw, th, reach, sub = thing_kind(name) end
-		if tk and type(e.position) == 'table' and (tk ~= 'inserter' or raw % step == 0) then
+		if kind == nil then
+			name = OLD_NAME[name] or name
+			tk, tw, th, reach, sub = thing_kind(name)
+		end
+		-- an inserter or a building set diagonally (a diagonal rail) is left out
+		if tk and type(e.position) == 'table' and ((tk ~= 'inserter' and tk ~= 'building') or raw % step == 0) then
 			-- a machine or a pump facing east or west lies on its side
 			local facing = has_facing(tk, sub) and (raw // step) % 4 or 0
 			if facing % 2 == 1 then tw, th = th, tw end
@@ -502,7 +546,7 @@ function M.blueprint_layout(bp, numbering)
 				t.dir = (({ [0] = 1, 0, 3, 2 })[(raw // step) % 4] + 2) % 4
 				local f = inserter_filters(e)
 				if #f > 0 then t.filters = f end
-			elseif tk == 'machine' or tk == 'beacon' then
+			elseif tk == 'machine' or tk == 'beacon' or tk == 'building' then
 				local m = modules_of(e.items)
 				if #m > 0 then t.modules = m end
 				if tk == 'machine' and type(e.recipe) == 'string' and e.recipe ~= '' then t.recipe = e.recipe end
@@ -639,9 +683,10 @@ function M.entities_layout(obj, opts)
 				extend(x, y, 1 + across[1], 1 + across[2])
 			end
 		else
+			name = OLD_NAME[name] or name
 			local tk, w, h, reach, sub = thing_kind(name)
-			-- a machine, a pipe to ground or a pump faces "dir" (north when not given); facing east
-			-- or west it lies on its side
+			-- a machine, a building, a pipe to ground or a pump faces "dir" (north when not given);
+			-- facing east or west it lies on its side
 			local facing
 			if has_facing(tk, sub) and d ~= nil then
 				facing = (1 - d) % 4
@@ -657,7 +702,7 @@ function M.entities_layout(obj, opts)
 				skipped[#skipped + 1] = name
 			else
 				local t = { kind = tk, name = name, x = x, y = y, w = w, h = h, reach = reach, facing = facing, pipe = sub }
-				if tk == 'pipe' and type(e.fluid) == 'string' and e.fluid ~= '' then t.fluid = e.fluid end
+				if (tk == 'pipe' or tk == 'building') and type(e.fluid) == 'string' and e.fluid ~= '' then t.fluid = e.fluid end
 				if tk == 'inserter' then
 					if d == nil then fail(where(i, e) .. ' needs "dir", the way it moves items') end
 					t.dir = d
@@ -665,7 +710,7 @@ function M.entities_layout(obj, opts)
 					t.filters = item_list(e.filter)
 				end
 				if tk == 'machine' and type(e.recipe) == 'string' and e.recipe ~= '' then t.recipe = e.recipe end
-				if tk == 'machine' or tk == 'beacon' then t.modules = item_list(e.modules) end
+				if tk == 'machine' or tk == 'beacon' or tk == 'building' then t.modules = item_list(e.modules) end
 				if e.note ~= nil and tostring(e.note) ~= '' then t.note = tostring(e.note) end
 				things[#things + 1] = t
 				extend(x, y, w, h)
@@ -3490,7 +3535,7 @@ local ITEM_RGB = { { 0, 114, 178 }, { 213, 94, 0 }, { 0, 158, 115 }, { 204, 121,
 local ITEM_GRAY = { 40, 150, 95, 200, 65, 175, 120, 225, 30, 140 }
 -- The fluids of the game and of Space Age keep colors near their colors in the game, so that water
 -- is blue in every picture.
-local FLUID_RGB = { water = { 40, 120, 210 }, steam = { 165, 165, 170 }, ['crude-oil'] = { 60, 50, 45 },
+local FLUID_RGB = { water = { 40, 120, 210 }, steam = { 150, 162, 188 }, ['crude-oil'] = { 60, 50, 45 },
 	['heavy-oil'] = { 180, 70, 20 }, ['light-oil'] = { 230, 160, 20 }, ['petroleum-gas'] = { 130, 60, 140 },
 	lubricant = { 80, 160, 60 }, ['sulfuric-acid'] = { 195, 195, 30 }, ['ammoniacal-solution'] = { 20, 80, 170 },
 	ammonia = { 40, 40, 190 }, fluorine = { 30, 160, 100 }, ['fluoroketone-cold'] = { 40, 170, 160 },
@@ -3639,7 +3684,7 @@ function M.production_prep(state)
 	local ext = production_extent(L, tr)
 	local at_tile = {}
 	for _, t in ipairs(things) do
-		if t.kind == 'machine' or t.kind == 'box' then
+		if t.kind == 'machine' or t.kind == 'box' or t.kind == 'building' then
 			for _, k in ipairs(tiles_of(t)) do at_tile[k] = t end
 		end
 	end
@@ -3648,13 +3693,17 @@ function M.production_prep(state)
 	local inserter_items = {}
 	for _, t in ipairs(things) do
 		if t.kind == 'machine' then use(t.recipe) end
-		if t.kind == 'pipe' and opts.fluids ~= false then use(t.fluid) end
 		if t.kind == 'inserter' then
 			local it = inserter_item(L, t, at_tile)
 			inserter_items[t] = it
 			use(it)
 		end
 		for _, m in ipairs(t.modules or {}) do mods[m] = true end
+	end
+	-- the fluids in the pipes
+	if opts.fluids ~= false then
+		local piece, keys = M.pipe_network(things)
+		for _, k in ipairs(keys) do use(piece[k].fluid) end
 	end
 	-- the lanes of the belts drawn
 	local lanes_on = L.lanes ~= nil and not state.mix
@@ -3777,12 +3826,75 @@ local MAX_UNDER_PIPE = 10
 local function vec_index(dx, dy)
 	for i = 0, 3 do if VEC[i][1] == dx and VEC[i][2] == dy then return i end end
 end
+-- The fluids of each recipe in the game's data, when beltmap finds it: name ->
+-- { ins = { fluid, ... }, outs = { fluid, ... } }, in the order of the recipe's ingredients and
+-- results.  Recipes made by code in the data files (barrels, recycling) are not among them.
+local recipe_tables = {}
+local function fluids_of(list)
+	local out = {}
+	if not list then return out end
+	for entry in list:sub(2, -2):gmatch('%b{}') do
+		if entry:find('type%s*=%s*"fluid"') then
+			local nm = entry:match('name%s*=%s*"([^"]+)"')
+			if nm then out[#out + 1] = nm end
+		end
+	end
+	return out
+end
+local function read_recipes(data)
+	local rt = {}
+	local files = {}
+	local function walk(dir)
+		for f in lfs.dir(dir) do
+			if f ~= '.' and f ~= '..' then
+				local p = dir .. '/' .. f
+				if is_dir(p) then walk(p) elseif f:match('%.lua$') and p:find('recipe', #data + 1, true) then files[#files + 1] = p end
+			end
+		end
+	end
+	for mod in lfs.dir(data) do
+		if mod ~= '.' and mod ~= '..' and is_dir(data .. '/' .. mod .. '/prototypes') then walk(data .. '/' .. mod .. '/prototypes') end
+	end
+	table.sort(files)
+	for _, p in ipairs(files) do
+		local fh = io.open(p, 'r')
+		if fh then
+			local text = fh:read('*a')
+			fh:close()
+			local starts = {}
+			for pos in text:gmatch('()type%s*=%s*"recipe"') do starts[#starts + 1] = pos end
+			for i, pos in ipairs(starts) do
+				local block = text:sub(pos, (starts[i + 1] or #text + 1) - 1)
+				local nm = block:match('name%s*=%s*"([^"]+)"')
+				if nm and not rt[nm] then
+					rt[nm] = { ins = fluids_of(block:match('ingredients%s*=%s*(%b{})')), outs = fluids_of(block:match('results%s*=%s*(%b{})')) }
+				end
+			end
+		end
+	end
+	return rt
+end
+-- A recipe's fluids, or nil when the game's data is not found or does not hold the recipe.
+local function recipe_fluids(recipe)
+	if not recipe or not lfs then return nil end
+	local data = factorio_data()
+	if not data then return nil end
+	recipe_tables[data] = recipe_tables[data] or read_recipes(data)
+	return recipe_tables[data][recipe]
+end
+M.recipe_fluids = recipe_fluids
+
+-- The pieces of the pipes: a tile each, its sides that join another piece or a fluid connection
+-- (arms), the pairs of pipes to ground, and the fluid of each piece.  A network takes its fluid
+-- from a piece or a building that names one, else from a fluid box: a box that holds one fluid,
+-- or a crafting machine's box filled by its recipe.
 local function pipe_network(things)
-	local piece, ports = {}, {}
+	local piece, ports, boxfluid = {}, {}, {}
 	local function at(x, y) return x .. ',' .. y end
-	for _, t in ipairs(things) do
+	for i, t in ipairs(things) do
 		local f = t.facing or 0
 		local d = (1 - f) % 4
+		local spec = FLUID[t.name]
 		if t.kind == 'pipe' and t.pipe == 'pump' then
 			-- the front tile and the back tile, each open at its end
 			local cx, cy = t.x + t.w / 2, t.y + t.h / 2
@@ -3791,24 +3903,47 @@ local function pipe_network(things)
 				local x, y = math.floor(cx + s * v[1] * 0.5), math.floor(cy + s * v[2] * 0.5)
 				piece[at(x, y)] = { x = x, y = y, t = t, kind = 'pump', open = s == 1 and d or (d + 2) % 4 }
 			end
+		elseif t.kind == 'pipe' and t.pipe == 'offshore' then
+			-- open away from the water, which is ahead of it
+			piece[at(t.x, t.y)] = { x = t.x, y = t.y, t = t, kind = 'offshore', open = (d + 2) % 4, source = t.fluid or 'water' }
 		elseif t.kind == 'pipe' then
 			piece[at(t.x, t.y)] = { x = t.x, y = t.y, t = t, kind = t.pipe, open = t.pipe == 'underground' and d or nil }
-		elseif t.kind == 'machine' and PORTS[t.name] then
-			local cx, cy = t.x + t.w / 2, t.y + t.h / 2
-			for _, p in ipairs(PORTS[t.name]) do
-				local px, py = p[1], p[2]
-				local v = VEC[COMPASS[p[3]]]
-				local dx, dy = v[1], v[2]
-				for _ = 1, f do px, py, dx, dy = -py, px, -dy, dx end
-				local x, y = math.floor(cx + px + dx), math.floor(cy + py + dy)
-				local k = at(x, y)
-				ports[k] = ports[k] or {}
-				ports[k][vec_index(-dx, -dy)] = true
+		elseif spec and not (spec.closes and t.kind == 'machine' and not t.recipe) then
+			-- a crafting machine's boxes take its recipe's fluids, when the game's data tells them;
+			-- a machine whose recipe takes no fluid, or that has no recipe, may close them
+			local rf = t.recipe and recipe_fluids(t.recipe)
+			if not (spec.closes and rf and #rf.ins == 0 and #rf.outs == 0) then
+				local nin, nout = 0, 0
+				for b, kind in ipairs(spec.boxes) do
+					local key = 'box ' .. i .. ' ' .. b
+					if kind == 'in' then
+						nin = nin + 1
+						boxfluid[key] = rf and rf.ins[nin] or false
+					elseif kind == 'out' then
+						nout = nout + 1
+						boxfluid[key] = rf and rf.outs[nout] or false
+					else
+						boxfluid[key] = kind ~= '' and kind or false
+					end
+				end
+				if t.fluid then
+					for b in ipairs(spec.boxes) do boxfluid['box ' .. i .. ' ' .. b] = boxfluid['box ' .. i .. ' ' .. b] or t.fluid end
+				end
+				local cx, cy = t.x + t.w / 2, t.y + t.h / 2
+				for _, p in ipairs(spec.ports) do
+					local px, py = p[1], p[2]
+					local v = VEC[COMPASS[p[3]]]
+					local dx, dy = v[1], v[2]
+					for _ = 1, f do px, py, dx, dy = -py, px, -dy, dx end
+					local x, y = math.floor(cx + px + dx), math.floor(cy + py + dy)
+					local k = at(x, y)
+					ports[k] = ports[k] or {}
+					ports[k][vec_index(-dx, -dy)] = 'box ' .. i .. ' ' .. p[4]
+				end
 			end
 		end
 	end
-	-- the arms of each piece; a pipe joins a piece that has an arm toward it, and a machine's
-	-- fluid connection
+	-- the arms of each piece; a pipe joins a piece that has an arm toward it, and a fluid connection
 	for k, pc in pairs(piece) do
 		pc.arms = {}
 		if pc.kind == 'pipe' then
@@ -3833,6 +3968,7 @@ local function pipe_network(things)
 	local keys = {}
 	for k in pairs(piece) do keys[#keys + 1] = k; parent[k] = k end
 	table.sort(keys)
+	for key in pairs(boxfluid) do parent[key] = key end
 	for _, k in ipairs(keys) do
 		local pc = piece[k]
 		for _, d in ipairs(pc.arms) do
@@ -3841,6 +3977,7 @@ local function pipe_network(things)
 			if u then
 				for _, e in ipairs(u.arms) do if e == (d + 2) % 4 then union(k, uk) end end
 			end
+			if ports[k] and ports[k][d] then union(k, ports[k][d]) end
 		end
 	end
 	-- a pump's two tiles, and pairs of pipes to ground: each looks back along its tunnel for the
@@ -3870,10 +4007,22 @@ local function pipe_network(things)
 			union(k, uk)
 		end
 	end
+	-- the fluid of each network: named on a piece first, then a box's
 	local fluid = {}
 	for _, k in ipairs(keys) do
 		local r = find(k)
 		if piece[k].t.fluid and not fluid[r] then fluid[r] = piece[k].t.fluid end
+	end
+	local bkeys = {}
+	for key in pairs(boxfluid) do bkeys[#bkeys + 1] = key end
+	table.sort(bkeys)
+	for _, key in ipairs(bkeys) do
+		local r = find(key)
+		if boxfluid[key] and not fluid[r] then fluid[r] = boxfluid[key] end
+	end
+	for _, k in ipairs(keys) do
+		local r = find(k)
+		if piece[k].source and not fluid[r] then fluid[r] = piece[k].source end
 	end
 	for _, k in ipairs(keys) do piece[k].fluid = fluid[find(k)] end
 	return piece, keys, pairs_
@@ -3949,12 +4098,12 @@ local function pipes_over(state, prod, w)
 	end
 	-- pumps, drawn facing north and turned
 	for _, t in ipairs(state.L.things or {}) do
-		if t.kind == 'pipe' and t.pipe == 'pump' then
+		if t.kind == 'pipe' and (t.pipe == 'pump' or t.pipe == 'offshore') then
 			local f = t.facing or 0
 			local bw, bh = t.w, t.h
 			if f % 2 == 1 then bw, bh = t.h, t.w end
-			w(string.format('\\pic%s at (%s,%s) {bm building={pump}{%s}{%s}};', f ~= 0 and string.format('[rotate=%d]', -90 * f) or '',
-				num(t.x + t.w / 2), num(-(t.y + t.h / 2)), num(bw), num(bh)))
+			w(string.format('\\pic%s at (%s,%s) {bm building={%s}{%s}{%s}};', f ~= 0 and string.format('[rotate=%d]', -90 * f) or '',
+				num(t.x + t.w / 2), num(-(t.y + t.h / 2)), t.name, num(bw), num(bh)))
 		end
 	end
 end
@@ -3964,7 +4113,7 @@ function M.production_under(state, prod, w)
 	local opts = state.opts
 	local close = clip_scope(state, w)
 	pipes_under(state, w)
-	local ORDER = { beacon = 1, box = 2, machine = 3 }
+	local ORDER = { beacon = 1, box = 2, machine = 3, building = 3 }
 	local list = {}
 	for _, t in ipairs(state.L.things or {}) do
 		if ORDER[t.kind] then list[#list + 1] = t end
@@ -4127,7 +4276,8 @@ end
 
 -- The entities of one period (or of the whole layout), counted by kind, and the recipes made.
 local function production_counts(L)
-	local n, recipes, order = { machine = 0, beacon = 0, inserter = 0, pole = 0, box = 0, pipe = 0, underground = 0, pump = 0 }, {}, {}
+	local n, recipes, order = { machine = 0, beacon = 0, inserter = 0, pole = 0, box = 0, pipe = 0, underground = 0, pump = 0, offshore = 0, building = 0 }, {}, {}
+	local built, border = {}, {}
 	for _, t in ipairs(L.things or {}) do
 		if not t.copy or t.copy == 0 then
 			local key = t.kind == 'pipe' and t.pipe or t.kind
@@ -4136,9 +4286,15 @@ local function production_counts(L)
 				if not recipes[t.recipe] then order[#order + 1] = t.recipe end
 				recipes[t.recipe] = (recipes[t.recipe] or 0) + 1
 			end
+			if t.kind == 'building' then
+				if not built[t.name] then border[#border + 1] = t.name end
+				built[t.name] = (built[t.name] or 0) + 1
+			end
 		end
 	end
 	table.sort(order)
+	table.sort(border)
+	n.built, n.border = built, border
 	return n, recipes, order
 end
 
@@ -4184,6 +4340,12 @@ function M.production_describe(state)
 	if n.pipe > 0 then list[#list + 1] = count(n.pipe, 'pipe', 'pipes') end
 	if n.underground > 0 then list[#list + 1] = count(n.underground, 'pipe to ground', 'pipes to ground') end
 	if n.pump > 0 then list[#list + 1] = count(n.pump, 'pump', 'pumps') end
+	if n.offshore > 0 then list[#list + 1] = count(n.offshore, 'offshore pump', 'offshore pumps') end
+	if n.building > 0 then
+		local each = {}
+		for _, b in ipairs(n.border) do each[#each + 1] = n.built[b] .. ' ' .. b:gsub('[%-_]', ' ') end
+		list[#list + 1] = count(n.building, 'other building', 'other buildings') .. ' (' .. table.concat(each, ', ') .. ')'
+	end
 	if n.box > 0 then list[#list + 1] = count(n.box, 'other entity', 'other entities') end
 	local cells = 0
 	for _, t in pairs(L.cells) do
