@@ -1761,8 +1761,6 @@ function M.prepare(L, opts)
 	-- The industrial theme always shows the tier; elsewhere only when a tier is given or mixed.
 	if trim == nil or trim == 'auto' then trim = (opts.tier ~= nil) or #tiers_of(L) > 1 or opts.theme == 'industrial' end
 	local state = { L = L, tr = tr, opts = opts, trim = trim }
-	-- A production layout's belts end at machines, not at the edge of a balancer: no shaded ends.
-	if L.production and opts.ends == nil then opts.ends = false end
 	if opts.focus or opts.step then
 		opts.mix = (opts.mix == 'bands' or opts.mix == 'strict' or opts.mix == 'check') and opts.mix or 'blend'
 	end
@@ -1907,6 +1905,19 @@ function M.tikz(state)
 	-- the frame cover all of them (or the window of a repeating layout).
 	local prod = state.L.production and M.production_prep(state) or nil
 	local ext = prod and prod.extent
+	-- A production layout: the belts that cross its edge run one tile further out, into an entry
+	-- or exit line on that side, as in a balancer's picture.  The picture widens by that tile.
+	local inside = ext and { ext[1], ext[2], ext[3], ext[4] }
+	local docks, pad = nil, { [0] = 0, 0, 0, 0 }
+	if prod and opts.ends ~= false then
+		docks = M.production_docks(state.L, ext)
+		for _, d in pairs(docks) do
+			if d.inp then pad[d.inp] = 1 end
+			if d.out then pad[d.out] = 1 end
+		end
+		ext[1], ext[2], ext[3], ext[4] = ext[1] - pad[2], ext[2] - pad[1], ext[3] + pad[0], ext[4] + pad[3]
+	end
+	state.pad = pad
 	local function box(style, kind)
 		if ext then
 			return string.format('\\path[%s] (%s,%s) %s (%s,%s);', style, num(ext[1]), num(-ext[2]), kind, num(ext[3]), num(-ext[4]))
@@ -1919,7 +1930,12 @@ function M.tikz(state)
 	-- The inside of the layout: the tiles between the entry and exit lines, which the search
 	-- records count as its size.  Major lines, rulers and dimensions count from its corner.
 	local gx0, gx1, gy0, gy1 = 0, tr.w, 0, tr.h
-	if flow ~= nil then
+	-- the whole picture: the layout's frame, or a production layout's with its entry and exit lines
+	local fx0, fy0, fx1, fy1 = 0, 0, tr.w, tr.h
+	if ext then fx0, fy0, fx1, fy1 = ext[1], ext[2], ext[3], ext[4] end
+	if inside then
+		gx0, gy0, gx1, gy1 = inside[1], inside[2], inside[3], inside[4]
+	elseif flow ~= nil then
 		if flow % 2 == 0 then gx0, gx1 = 1, tr.w - 1 else gy0, gy1 = 1, tr.h - 1 end
 	end
 	local level = opts.grid_level or 'normal'
@@ -1927,7 +1943,7 @@ function M.tikz(state)
 	if opts.grid ~= false and level ~= 'strong' then
 		w(box(GRID_STYLE[level] or 'bm grid', 'grid[step=1]'))
 	end
-	if flow ~= nil and opts.ends ~= false then
+	if flow ~= nil and opts.ends ~= false and not prod then
 		for _, last in ipairs({ false, true }) do
 			if flow % 2 == 0 then
 				local x = ((flow == 0) == last) and (tr.w - 1) or 0
@@ -1938,6 +1954,18 @@ function M.tikz(state)
 			end
 		end
 	end
+	-- the entry and exit lines of a production layout, the length of their side
+	if docks then
+		local x0, y0, x1, y1 = inside[1], inside[2], inside[3], inside[4]
+		local strips = { [2] = { x0 - 1, ext[2], x0, ext[4] }, [0] = { x1, ext[2], x1 + 1, ext[4] },
+			[1] = { ext[1], y0 - 1, ext[3], y0 }, [3] = { ext[1], y1, ext[3], y1 + 1 } }
+		for d = 0, 3 do
+			if pad[d] == 1 then
+				local r = strips[d]
+				w(string.format('\\path[bm end] (%s,%s) rectangle (%s,%s);', num(r[1]), num(-r[2]), num(r[3]), num(-r[4])))
+			end
+		end
+	end
 	-- A strong grid goes over the entry and exit lines too, so every tile can be counted.
 	if opts.grid ~= false and level == 'strong' then
 		w(box('bm grid strong', 'grid[step=1]'))
@@ -1945,10 +1973,10 @@ function M.tikz(state)
 	local major = opts.grid_major
 	if major and major > 0 then
 		for x = gx0, gx1 do
-			if (x - gx0) % major == 0 then w(string.format('\\path[bm grid major] (%d,0) -- (%d,%d);', x, x, -tr.h)) end
+			if (x - gx0) % major == 0 then w(string.format('\\path[bm grid major] (%d,%d) -- (%d,%d);', x, -fy0, x, -fy1)) end
 		end
 		for y = gy0, gy1 do
-			if (y - gy0) % major == 0 then w(string.format('\\path[bm grid major] (0,%d) -- (%d,%d);', -y, tr.w, -y)) end
+			if (y - gy0) % major == 0 then w(string.format('\\path[bm grid major] (%d,%d) -- (%d,%d);', fx0, -y, fx1, -y)) end
 		end
 	end
 	if opts.grid ~= false or (flow ~= nil and opts.ends ~= false) then
@@ -1957,12 +1985,12 @@ function M.tikz(state)
 	-- Rulers: the columns of the inside numbered along the top, its rows down the left, every
 	-- opts.rulers-th tile and the first; pushed past the input labels when those are on the left.
 	local labels_left = (flow == 0 and (opts.labels or opts.inputs)) or (flow == 2 and (opts.labels or opts.outputs))
-	local left_x = labels_left and -1.25 or -0.3
+	local left_x = fx0 + (labels_left and -1.25 or -0.3)
 	if opts.rulers then
 		local r = opts.rulers
 		for x = gx0, gx1 - 1 do
 			local i = x - gx0 + 1
-			if i == 1 or i % r == 0 then w(string.format('\\node[bm ruler, anchor=south] at (%s,0.08) {%d};', num(x + 0.5), i)) end
+			if i == 1 or i % r == 0 then w(string.format('\\node[bm ruler, anchor=south] at (%s,%s) {%d};', num(x + 0.5), num(-fy0 + 0.08), i)) end
 		end
 		for y = gy0, gy1 - 1 do
 			local i = y - gy0 + 1
@@ -1971,7 +1999,7 @@ function M.tikz(state)
 	end
 	-- Dimensions: the size of the inside, below the layout and to its left.
 	if opts.dimensions then
-		local yb = -tr.h - ((flow == 3 and (opts.labels or opts.outputs)) and 1.2 or 0.45)
+		local yb = -fy1 - ((flow == 3 and (opts.labels or opts.outputs)) and 1.2 or 0.45)
 		w(string.format('\\draw[bm dim] (%d,%s) -- node[bm dim label, below] {%d tiles} (%d,%s);', gx0, num(yb), gx1 - gx0, gx1, num(yb)))
 		local xl = left_x - (opts.rulers and 0.55 or 0)
 		w(string.format('\\draw[bm dim] (%s,%d) -- node[bm dim label, above, sloped] {%d tiles} (%s,%d);', num(xl), -gy1, gy1 - gy0, num(xl), -gy0))
@@ -2084,6 +2112,7 @@ function M.tikz(state)
 			local sd = cell[seg.src.k].direction
 			put(at(seg.src, sd, 0.5 - MARGIN - UNDER))
 			put(at(seg.src, sd, 0.5))
+			if docks and docks[seg.src.k] and docks[seg.src.k].out then put(at(seg.src, sd, 1.5)) end
 		end
 		for j, c in ipairs(seg.tiles) do
 			local t = cell[c.k]
@@ -2095,29 +2124,34 @@ function M.tikz(state)
 				cur = { edge }
 				curp = net.piece_at[k][j]
 			end
+			-- a belt that crosses the edge of a production layout: one tile more, into the line
+			local dk = docks and docks[c.k] or {}
 			if t.type == 'belt' then
 				local i, o = t.input_direction, t.output_direction
-				put(at(c, i, -0.5))
-				if i ~= o then put(at(c, o, 0)) end
-				put(at(c, o, 0.5))
+				local pts = { at(c, i, -0.5) }
+				if dk.inp then table.insert(pts, 1, at(c, i, -1.5)) end
+				if i ~= o then pts[#pts + 1] = at(c, o, 0) end
+				pts[#pts + 1] = at(c, o, 0.5)
+				if dk.out then pts[#pts + 1] = at(c, o, 1.5) end
+				for _, p in ipairs(pts) do put(p) end
 				heads[#heads + 1] = { at(c, o, 0.25), o }
-				if lane_of then
-					lane_put(c, (i ~= o) and { at(c, i, -0.5), at(c, o, 0), at(c, o, 0.5) } or { at(c, i, -0.5), at(c, o, 0.5) })
-				end
+				if lane_of then lane_put(c, pts) end
 			else
 				local d = t.direction
 				if t.is_input then
-					put(at(c, d, -0.5))
-					put(at(c, d, -HOOD_MOUTH + UNDER))
+					local pts = { at(c, d, -0.5), at(c, d, -HOOD_MOUTH + UNDER) }
+					if dk.inp then table.insert(pts, 1, at(c, d, -1.5)) end
+					for _, p in ipairs(pts) do put(p) end
 					flush()
 					cur = {}
-					if lane_of then lane_put(c, { at(c, d, -0.5), at(c, d, -HOOD_MOUTH + UNDER) }, false, true) end
+					if lane_of then lane_put(c, pts, false, true) end
 				else
 					flush()
 					cur = {}
-					put(at(c, d, HOOD_MOUTH - UNDER))
-					put(at(c, d, 0.5))
-					if lane_of then lane_put(c, { at(c, d, HOOD_MOUTH - UNDER), at(c, d, 0.5) }, true) end
+					local pts = { at(c, d, HOOD_MOUTH - UNDER), at(c, d, 0.5) }
+					if dk.out then pts[#pts + 1] = at(c, d, 1.5) end
+					for _, p in ipairs(pts) do put(p) end
+					if lane_of then lane_put(c, pts, true) end
 				end
 			end
 		end
@@ -3503,6 +3537,34 @@ local function production_extent(L, tr)
 	return ext
 end
 
+-- The belt tiles of a production layout that cross the edge of the picture ext: key -> { inp =
+-- the side items come in across, out = the side they leave across }.  The edges across which a
+-- repeating layout goes on are not crossed; nor does an underground belt's tunnel or a splitter's
+-- input count, since no belt runs there to draw on.
+function M.production_docks(L, ext)
+	local skip = {}
+	local cut = L.period and L.period.cuts and L.period.cuts[1]
+	if cut then
+		if cut[2] == cut[4] then skip[1], skip[3] = true, true else skip[0], skip[2] = true, true end
+	end
+	local function at_edge(p, d)
+		if d == 0 then return p.x == ext[3] - 1 elseif d == 2 then return p.x == ext[1]
+		elseif d == 1 then return p.y == ext[2] else return p.y == ext[4] - 1 end
+	end
+	local out = {}
+	for k, t in pairs(L.cells) do
+		local under = t.type == 'underground_belt'
+		local din = t.type == 'belt' and t.input_direction or t.direction
+		local dout = out_dir(t)
+		local from = din and (din + 2) % 4
+		local d = {}
+		if dout and not (under and t.is_input) and not skip[dout] and at_edge(t.pos, dout) then d.out = dout end
+		if from and t.type ~= 'splitter' and not (under and not t.is_input) and not skip[from] and at_edge(t.pos, from) then d.inp = from end
+		if d.out or d.inp then out[k] = d end
+	end
+	return out
+end
+
 -- What M.tikz needs for a production layout: the extent of the picture, the color definitions,
 -- and the items and modules for the legend.
 function M.production_prep(state)
@@ -3585,6 +3647,55 @@ local function clip_scope(state, w)
 	return function() w('\\end{scope}') end
 end
 
+-- A beacon's supply area reaches this many tiles past its edge.
+local BEACON_REACH = 3
+
+-- The colors of a beacon's modules (the theme's beacon edge for an empty beacon), and the
+-- color of its supply area: its modules' colors blended, or nil for an empty beacon.
+local function beacon_colors(t, prod)
+	local cols, same = {}, true
+	for _, m in ipairs(t.modules or {}) do
+		cols[#cols + 1] = prod.mcolor[m]
+		same = same and cols[#cols] == cols[1]
+	end
+	if #cols == 0 then return { 'bm-p-beacon-edge' }, nil end
+	if same then return cols, cols[1] end
+	local blend = cols[1]
+	for k = 2, #cols do blend = string.format('%s!%d!%s', blend, math.floor(100 * (k - 1) / k + 0.5), cols[k]) end
+	return cols, blend
+end
+
+-- A beacon centered at (cx, cy) in TikZ's coordinates, side tiles wide: a diamond, with a ring
+-- of eight pieces and a hub of four quarters in its modules' colors in turn.
+local function beacon_tex(w, cx, cy, side, cols)
+	local k = side / 3
+	local h = side / 2 - 0.06
+	local g = 0.64 * h
+	w(string.format('\\path[bm beacon] (%s,%s) -- (%s,%s) -- (%s,%s) -- (%s,%s) -- cycle;',
+		num(cx + h), num(cy), num(cx), num(cy + h), num(cx - h), num(cy), num(cx), num(cy - h)))
+	local function on(a)
+		local c, s = math.cos(math.rad(a)), math.sin(math.rad(a))
+		local d = math.abs(c) + math.abs(s)
+		return g * c / d, g * s / d
+	end
+	for j = 0, 7 do
+		local ax, ay = on(45 * j)
+		local bx, by = on(45 * (j + 1))
+		local function mix(t) return num(cx + ax + t * (bx - ax)), num(cy + ay + t * (by - ay)) end
+		local x0, y0 = mix(0.03)
+		local x1, y1 = mix(0.97)
+		w(string.format('\\path[bm beacon ring=%s] (%s,%s) -- (%s,%s);', cols[j % #cols + 1], x0, y0, x1, y1))
+	end
+	w(string.format('\\path[bm beacon hub] (%s,%s) circle[radius=%s];', num(cx), num(cy), num(0.36 * k)))
+	local r = 0.27 * k
+	for j = 0, 3 do
+		local a = 45 + 90 * j
+		w(string.format('\\path[bm beacon light=%s] (%s,%s) -- +(%d:%s) arc[start angle=%d, end angle=%d, radius=%s] -- cycle;',
+			cols[j % #cols + 1], num(cx), num(cy), a, num(r), a, a + 90, num(r)))
+	end
+end
+M.beacon_colors = beacon_colors
+
 -- Beacons, boxes and machines: under the belts.
 function M.production_under(state, prod, w)
 	local opts = state.opts
@@ -3610,24 +3721,39 @@ function M.production_under(state, prod, w)
 			x = x + s + gap
 		end
 	end
+	-- each beacon's supply area, in its modules' colors blended, under everything and inside the
+	-- layout; where areas overlap the color deepens
+	local inner = production_extent(state.L, state.tr)
+	local wash = {}
+	for _, t in ipairs(list) do
+		local blend
+		if t.kind == 'beacon' then blend = select(2, beacon_colors(t, prod)) end
+		if blend then
+			local r = BEACON_REACH
+			wash[#wash + 1] = string.format('\\path[bm beacon range=%s] %s;', blend, rect(t.x - r, t.y - r, t.x + t.w + r, t.y + t.h + r))
+		end
+	end
+	if #wash > 0 then
+		w('\\begin{scope}')
+		w(string.format('\\clip %s;', rect(inner[1], inner[2], inner[3], inner[4])))
+		for _, l in ipairs(wash) do w(l) end
+		w('\\end{scope}')
+	end
 	for _, t in ipairs(list) do
 		local cx, cy, side = t.x + t.w / 2, t.y + t.h / 2, math.min(t.w, t.h)
 		if t.kind == 'beacon' then
-			w(string.format('\\path[bm beacon] %s;', rect(t.x + 0.1, t.y + 0.1, t.x + t.w - 0.1, t.y + t.h - 0.1)))
-			w(string.format('\\path[bm beacon mark] (%s,%s) circle[radius=%s];', num(cx), num(-cy), num(side * 0.16)))
-			modules(t, 0.3, t.y + t.h - 0.38)
+			beacon_tex(w, cx, -cy, side, (beacon_colors(t, prod)))
 		elseif t.kind == 'box' then
 			w(string.format('\\path[bm box] %s;', rect(t.x + 0.1, t.y + 0.1, t.x + t.w - 0.1, t.y + t.h - 0.1)))
 			w(string.format('\\node[bm note, align=center] at (%s,%s) {%s};', num(cx), num(-cy), pretty(t.name)))
 		else
-			local style = t.name:find('furnace', 1, true) and 'bm machine, bm furnace' or 'bm machine'
-			w(string.format('\\path[%s] %s;', style, rect(t.x + 0.08, t.y + 0.08, t.x + t.w - 0.08, t.y + t.h - 0.08)))
+			w(string.format('\\path[bm machine] %s;', rect(t.x + 0.1, t.y + 0.1, t.x + t.w - 0.1, t.y + t.h - 0.1)))
 			if t.recipe then
 				local p = side * 0.42
 				local col = prod.color[t.recipe]
 				local mark, icon = plate_mark(state, t.recipe, num(p * 0.86) .. '\\bmunit')
 				if icon then
-					w(string.format('\\path[bm plate={%s!30!bm-p-fill}, draw=%s, line width=0.06\\bmunit] %s;', col, col, rect(cx - p / 2, cy - p / 2, cx + p / 2, cy + p / 2)))
+					w(string.format('\\path[bm plate={%s!22!bm-p-base}] %s;', col, rect(cx - p / 2, cy - p / 2, cx + p / 2, cy + p / 2)))
 					w(string.format('\\node[bm plate icon] at (%s,%s) {%s};', num(cx), num(-cy), mark))
 				else
 					w(string.format('\\path[bm plate=%s] %s;', col, rect(cx - p / 2, cy - p / 2, cx + p / 2, cy + p / 2)))
@@ -3677,10 +3803,12 @@ function M.production_period(state, w)
 		w(string.format('\\path[bm period] (%s,%s) -- (%s,%s);', num(c[1]), num(-c[2]), num(c[3]), num(-c[4])))
 	end
 	local s = per.side
+	local pad = state.pad or {}
+	local gap = 0.7 + ((s[1] > 0 and pad[0]) or (s[1] < 0 and pad[2]) or (s[2] > 0 and pad[3]) or (s[2] < 0 and pad[1]) or 0)
 	local function far(c)
 		local a, b = { c[1], c[2] }, { c[3], c[4] }
 		if a[1] * s[1] + a[2] * s[2] < b[1] * s[1] + b[2] * s[2] then a = b end
-		return { a[1] + 0.7 * s[1], a[2] + 0.7 * s[2] }
+		return { a[1] + gap * s[1], a[2] + gap * s[2] }
 	end
 	local A, B = far(per.cuts[1]), far(per.cuts[2])
 	local rows = per.cuts[1][2] == per.cuts[1][4]

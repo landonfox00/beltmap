@@ -258,7 +258,9 @@ return {
 			'\\BeltmapLegendModule{bmm', '{+8\\%}' }) do
 			T.ok(has(s, needle), 'missing ' .. needle)
 		end
-		T.ok(not has(s, 'bm end'), 'no shaded ends by default')
+		-- the belts that cross the edge run one tile further, into the entry and exit lines
+		T.ok(has(s, '\\path[bm end]'), 'entry and exit lines')
+		T.ok(not has(picture(T.example('circuits.json'), { ends = false }), 'bm end'), 'ends=false: none')
 		T.ok(not has(s, '\\clip'), 'nothing to clip without a repeat')
 		-- the cable assembler hands its cable to the next one: that inserter takes the cable's color
 		local L = T.example('circuits.json')
@@ -301,8 +303,49 @@ return {
 	{ 'picture: an entity outside the belts widens the frame', function()
 		local ents = belt_row(0, 2, 0, 4)
 		ents[#ents + 1] = { name = 'beacon', position = { x = 1.5, y = 3.5 } }
-		local s = picture(bm.layout_from_text(blueprint(ents), nil, {}))
+		local L = bm.layout_from_text(blueprint(ents), nil, {})
+		local s = picture(L, { ends = false })
 		T.ok(has(s, '\\path[bm frame] (0,0) rectangle (3,-5);'), s:match('\\path%[bm frame%][^\n]*') or 'no frame')
+	end },
+	{ 'picture: a beacon is a diamond with its modules in turn, its supply area washed', function()
+		local s = picture(layout([[{"entities": [
+			{"name": "beacon", "x": 0, "y": 0, "modules": ["speed-module", "efficiency-module"]},
+			{"name": "beacon", "x": 3, "y": 0, "modules": ["speed-module", "speed-module"]},
+			{"name": "beacon", "x": 6, "y": 0}]}]]))
+		local rings = {}
+		for c in s:gmatch('\\path%[bm beacon ring=([^%]]+)%]') do rings[#rings + 1] = c end
+		T.eq(#rings, 24, 'eight pieces of ring a beacon')
+		local a, b = rings[1], rings[2]
+		T.ok(a ~= b and rings[3] == a and rings[8] == b, 'speed and efficiency in turn')
+		for i = 9, 16 do T.eq(rings[i], a, 'two speed modules') end
+		for i = 17, 24 do T.eq(rings[i], 'bm-p-beacon-edge', 'an empty beacon') end
+		T.ok(has(s, '\\path[bm beacon range=' .. a .. '!50!' .. b .. ']'), 'the mixed beacon\'s area, its colors blended')
+		T.ok(has(s, '\\path[bm beacon range=' .. a .. '] (0,3) rectangle (9,-6);'), 'three tiles around the beacon')
+		local _, n = s:gsub('bm beacon range=', '')
+		T.eq(n, 2, 'none for the empty beacon')
+		T.ok(has(s, '\\clip (0,0) rectangle (9,-3);'), 'the areas stay inside the layout')
+	end },
+	{ 'picture: belts that cross the edge run into entry and exit lines', function()
+		-- a belt west to east across the whole layout, a beacon under it
+		local ents = belt_row(0, 2, 0, 4)
+		ents[#ents + 1] = { name = 'beacon', position = { x = 1.5, y = 3.5 } }
+		local L = bm.layout_from_text(blueprint(ents), nil, {})
+		local docks = bm.production_docks(L, { 0, 0, 3, 5 })
+		T.eq(docks['0,0'].inp, 2, 'in across the west edge')
+		T.eq(docks['2,0'].out, 0, 'out across the east edge')
+		T.ok(docks['1,0'] == nil, 'a belt inside crosses nothing')
+		local s = picture(L)
+		T.ok(has(s, '\\path[bm frame] (-1,0) rectangle (4,-5);'), s:match('\\path%[bm frame%][^\n]*') or 'no frame')
+		T.ok(has(s, '\\path[bm end] (-1,0) rectangle (0,-5);'), 'the entry line')
+		T.ok(has(s, '\\path[bm end] (3,0) rectangle (4,-5);'), 'the exit line')
+		T.ok(has(s, '(-1,-0.5)') and has(s, '(4,-0.5)'), 'the belt runs through both')
+		-- the layout itself keeps its size
+		T.ok(has(bm.describe(bm.prepare(L, {})), '3 by 5 tiles'))
+		-- a repeating layout does not end at the edges it repeats across
+		local per = bm.layout_from_file(T.root .. '/examples/smelting.json', { periods = 2 })
+		for _, d in pairs(bm.production_docks(per, { per.window[1], per.window[2], per.window[3], per.window[4] })) do
+			T.ok(d.inp ~= 1 and d.inp ~= 3 and d.out ~= 1 and d.out ~= 3, 'nothing across a period edge')
+		end
 	end },
 	{ 'describe and caption', function()
 		local st = bm.prepare(T.example('circuits.json'), {})

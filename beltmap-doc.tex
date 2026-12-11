@@ -653,7 +653,7 @@
 		Entity & Picture \\
 		\midrule
 		crafting machine & a body of its size; a plate in the color of its recipe's item, with the item's icon or initials; a square per module along the bottom; the note along the top \\
-		beacon & a lighter body with a ring, and its modules \\
+		beacon & a diamond whose ring and hub take its modules' colors in turn; under the layout, its supply area, 3 tiles past its edge on every side, in its modules' colors blended, deeper where areas overlap; gray without modules \\
 		inserter & an arrow the way it moves items, in the color of its first filter item; a bar at the tail of a long-handed inserter \\
 		electric pole & a disc; a big electric pole and a substation cover 2 by 2 tiles \\
 		belt, splitter & as in a belt layout; a belt with lane items shows each lane in its item's color over a gray belt \\
@@ -665,6 +665,8 @@
 	The machines \textsf{beltmap} knows by name are the assembling machines, the furnaces, the chemical plant, the oil refinery, the centrifuge, the lab, the rocket silo, and those of Space Age: the foundry, the electromagnetic plant, the cryogenic plant, and the biochamber.
 
 	An inserter without a filter takes the color of what it picks up when the layout tells: the recipe of the machine it takes from, or the item of a belt whose lanes carry one item. Otherwise it is drawn in the ink of the theme.
+
+	A belt that crosses the edge of the layout runs one tile further, into an entry or exit line along that side, as in a belt layout. The edges across which a repeating layout goes on have none. The lines widen the picture but not the layout, whose size the description gives without them, and \key{ends=false} leaves them out.
 
 	Each item keeps one color for the whole document. The first item met takes the first color of a palette that color-blind readers can tell apart, and the \key{print} theme uses grays. \key{item colors} sets colors by name:
 	\begin{Verbatim}
@@ -718,14 +720,14 @@
 
 	\subsection{Analyses and blueprints written}
 
-	The analyses of section~\ref{sec:check} read the belts only: the same belts give the same verdicts with or without machines beside them. The belts of a production layout usually end at machines, so \key{ends} is \key{false} unless given. \cs{beltmapstring} and \key{blueprint} write the belts only, and \key{blueprint} says so in the log.
+	The analyses of section~\ref{sec:check} read the belts only: the same belts give the same verdicts with or without machines beside them. \cs{beltmapstring} and \key{blueprint} write the belts only, and \key{blueprint} says so in the log.
 
 	The TikZ library draws the entities by hand too. In a \texttt{tikzpicture} with the library loaded, these lines place a long-handed inserter that moves red items down and a substation:
 	\begin{Verbatim}
 \pic at (2.5,-0.5) {bm inserter={down, item=red, long}};
 \pic at (4,-1) {bm pole=substation};
 	\end{Verbatim}
-	Machines and beacons are rectangles in the styles \texttt{bm machine} and \texttt{bm beacon}.
+	Machines are rectangles in the style \texttt{bm machine}. A beacon is a diamond in \texttt{bm beacon}, with the pieces of its ring in \texttt{bm beacon ring=}\textit{color}, its hub in \texttt{bm beacon hub}, the quarters of the hub in \texttt{bm beacon light=}\textit{color}, and its supply area in \texttt{bm beacon range=}\textit{color}.
 
 	\section{Galleries, animations, and export}
 

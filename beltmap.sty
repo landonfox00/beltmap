@@ -63,8 +63,8 @@
 			{
 				\setlength \fboxsep { 1pt }
 				\str_if_eq:nnTF {#2} { icon }
-					{ \fcolorbox {#1} { #1!30!bm-p-fill } { \makebox [ 1.3em ] { \strut #3 } } }
-					{ \fcolorbox { bm-p-edge } {#1} { \makebox [ 1.7em ] { \strut \BeltmapInk {#1} { \bfseries \scriptsize #3 } } } }
+					{ \colorbox { #1!22!bm-p-base } { \makebox [ 1.3em ] { \strut #3 } } }
+					{ \colorbox {#1} { \makebox [ 1.7em ] { \strut \BeltmapInk {#1} { \bfseries \scriptsize #3 } } } }
 				\nobreak \, #4
 			}
 	}
@@ -73,7 +73,7 @@
 		\mbox
 			{
 				\setlength \fboxsep { 0pt }
-				\raisebox { 0.1em } { \fcolorbox { bm-p-edge } {#1} { \rule { 0pt } { 0.6em } \rule { 0.6em } { 0pt } } }
+				\raisebox { 0.1em } { \textcolor {#1} { \rule { 0.6em } { 0.6em } } }
 				\nobreak \, #2
 			}
 	}
