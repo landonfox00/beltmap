@@ -16,7 +16,7 @@
 
 %!TeX program = lualatex
 % =============================================================================
-% beltmap 0.6                                                        2026-11-23
+% beltmap 0.7                                                        2026-12-11
 %
 % Manual of beltmap.sty. Every picture in it is drawn by the package from the
 % files in examples/, so building it is also the visual test.
@@ -47,7 +47,7 @@
 
 \title{\textsf{beltmap}: schematic pictures of Factorio belt layouts}
 \author{Landon Fox}
-\date{version 0.6, 2026-11-23}
+\date{version 0.7, 2026-12-11}
 
 \begin{document}
 	\maketitle
@@ -637,7 +637,7 @@
 	\section{Production layouts}
 	\label{sec:production}
 
-	A production layout has crafting machines, beacons, inserters, pipes, and electric poles beside its belts. \textsf{beltmap} reads them from a blueprint string or from a layout file in its own format, and draws them with the belts. Items name the colors: each lane of a belt can carry an item, each machine shows its recipe's item, each inserter takes the color of the item it moves, and a pipe can show the fluid it holds.
+	A production layout has crafting machines, beacons, inserters, pipes, electric poles, and other buildings beside its belts. \textsf{beltmap} reads them from a blueprint string or from a layout file in its own format, and draws them with the belts. Items name the colors: each lane of a belt can carry an item, each machine shows its recipe's item, each inserter takes the color of the item it moves, and a pipe can show the fluid it holds.
 
 	\begin{center}
 		\begin{pictures}{@{}c@{\qquad}c@{}}
@@ -661,7 +661,57 @@
 		\end{tikzpicture}
 	\end{center}
 
-	A machine that faces another way is drawn turned, and a crusher or a recycler facing east or west lies on its side.
+	A machine that faces another way is drawn turned, and a crusher or a recycler facing east or west lies on its side. The other buildings of the game and of Space Age that \textsf{beltmap} knows by name are drawn the same way: mining drills put out to the north, and a straight rail facing north runs north and south.
+
+	\begin{center}
+		\begin{tikzpicture}[bm tile=3.6mm, bm theme=schematic, alt={The other buildings beltmap draws, each seen from above with its name under it: burner, electric and big mining drills, pumpjack, offshore pump, storage tank, boiler, heat exchanger, steam engine, steam turbine, nuclear reactor, heat pipe, solar panel, accumulator, lamp, radar, the wooden, iron and steel chests and the five logistic chests, wall, gate, gun, laser, flamethrower, artillery, rocket and tesla turrets, roboport, straight rail, train stop, agricultural tower, heating tower, asteroid collector, cargo bay, thruster, and space platform hub.}]
+			\foreach \nm/\cx/\cy/\bw/\bh/\ly/\lbl in {burner-mining-drill/2.75/-2.5/2/2/-5.35/{burner\\mining drill},
+				electric-mining-drill/8.25/-2.5/3/3/-5.35/{electric\\mining drill},
+				big-mining-drill/13.75/-2.5/5/5/-5.35/{big mining\\drill},
+				pumpjack/19.25/-2.5/3/3/-5.35/{pumpjack},
+				offshore-pump/24.75/-2.5/1/1/-5.35/{offshore\\pump},
+				storage-tank/30.25/-2.5/3/3/-5.35/{storage\\tank},
+				boiler/35.75/-2.5/3/2/-5.35/{boiler},
+				heat-exchanger/41.25/-2.5/3/2/-5.35/{heat\\exchanger},
+				steam-engine/2.75/-10.1/3/5/-12.95/{steam\\engine},
+				steam-turbine/8.25/-10.1/3/5/-12.95/{steam\\turbine},
+				nuclear-reactor/13.75/-10.1/5/5/-12.95/{nuclear\\reactor},
+				heat-pipe/19.25/-10.1/1/1/-12.95/{heat pipe},
+				solar-panel/24.75/-10.1/3/3/-12.95/{solar panel},
+				accumulator/30.25/-10.1/2/2/-12.95/{accumulator},
+				small-lamp/35.75/-10.1/1/1/-12.95/{lamp},
+				radar/41.25/-10.1/3/3/-12.95/{radar},
+				wooden-chest/2.75/-15.7/1/1/-16.55/{wooden\\chest},
+				iron-chest/8.25/-15.7/1/1/-16.55/{iron chest},
+				steel-chest/13.75/-15.7/1/1/-16.55/{steel chest},
+				active-provider-chest/19.25/-15.7/1/1/-16.55/{active\\provider},
+				passive-provider-chest/24.75/-15.7/1/1/-16.55/{passive\\provider},
+				storage-chest/30.25/-15.7/1/1/-16.55/{storage\\chest},
+				buffer-chest/35.75/-15.7/1/1/-16.55/{buffer\\chest},
+				requester-chest/41.25/-15.7/1/1/-16.55/{requester\\chest},
+				stone-wall/2.75/-20.8/1/1/-23.15/{wall},
+				gate/8.25/-20.8/1/1/-23.15/{gate},
+				gun-turret/13.75/-20.8/2/2/-23.15/{gun turret},
+				laser-turret/19.25/-20.8/2/2/-23.15/{laser turret},
+				flamethrower-turret/24.75/-20.8/2/3/-23.15/{flamethrower\\turret},
+				artillery-turret/30.25/-20.8/3/3/-23.15/{artillery\\turret},
+				rocket-turret/35.75/-20.8/3/3/-23.15/{rocket\\turret},
+				tesla-turret/41.25/-20.8/4/4/-23.15/{tesla turret},
+				roboport/2.75/-27.9/4/4/-30.75/{roboport},
+				straight-rail/8.25/-27.9/2/2/-30.75/{straight rail},
+				train-stop/13.75/-27.9/2/2/-30.75/{train stop},
+				agricultural-tower/19.25/-27.9/3/3/-30.75/{agricultural\\tower},
+				heating-tower/24.75/-27.9/3/3/-30.75/{heating\\tower},
+				asteroid-collector/30.25/-27.9/3/3/-30.75/{asteroid\\collector},
+				cargo-bay/35.75/-27.9/4/4/-30.75/{cargo bay},
+				thruster/41.25/-27.9/4/5/-30.75/{thruster},
+				space-platform-hub/22/-37/8/8/-41.35/{space platform hub}} {
+				\pic at (\cx,\cy) {bm building={\nm}{\bw}{\bh}};
+				\node[anchor=north, align=center, font=\scriptsize, inner sep=0pt] at (\cx,\ly) {\lbl};
+			}
+		\end{tikzpicture}
+	\end{center}
+
 
 	\begin{tabularx}{\linewidth}{@{}l X@{}}
 		\toprule
@@ -676,13 +726,14 @@
 		electric pole & a disc; a big electric pole and a substation cover 2 by 2 tiles \\
 		belt, splitter & as in a belt layout; a belt with lane items shows each lane in its item's color over a gray belt \\
 		underground belt & as in a belt layout; the tunnel passes under machines and beacons, and with lane items its chevrons are halves, one per lane \\
+		other building & a drawing of the building, turned the way it faces; a square per module along the bottom of a mining drill \\
 		other entity & a plain box with its name, when a layout file gives its size \\
 		\bottomrule
 	\end{tabularx}
 
 	An inserter without a filter takes the color of what it picks up when the layout tells: the recipe of the machine it takes from, or the item of a belt whose lanes carry one item. Otherwise it is drawn in the ink of the theme.
 
-	A pipe is joined to the pipes beside it, to the open end of a pipe to ground or a pump, and to a machine where the machine has a fluid connection in the game. A pipe to ground pairs with the nearest pipe to ground facing it within 10 tiles behind it, when that one pairs with it too.
+	A pipe is joined to the pipes beside it, to the open end of a pipe to ground, a pump, or an offshore pump, and to a machine or a building where it has a fluid connection in the game. Fluid passes through a storage tank, the water side of a boiler or a heat exchanger, a steam engine, and a steam turbine. An assembling machine 2 or 3, a foundry, an electromagnetic plant, a cryogenic plant, or a biochamber without a recipe has no fluid connections, as in the game. A pipe to ground pairs with the nearest pipe to ground facing it within 10 tiles behind it, when that one pairs with it too.
 
 	A belt that crosses the edge of the layout runs one tile further, into an entry or exit line along that side, as in a belt layout. The edges across which a repeating layout goes on have none. The lines widen the picture but not the layout, whose size the description gives without them, and \key{ends=false} leaves them out.
 
@@ -690,7 +741,7 @@
 	\begin{Verbatim}
 \beltmapset{item colors={iron-plate=blue!50!black, copper-plate=orange}}
 	\end{Verbatim}
-	A legend under the picture names each item with its plate and each module with its square, and \key{legend=false} leaves it out. A module's color is its kind's (speed blue, productivity red, efficiency green, quality purple), lighter for a lower tier. \key{notes=false} leaves out the notes.
+	A legend under the picture names each item with its plate, each module with its square, and, in every look of inserter but \key{arrow}, each kind of inserter with a bar in its color; \key{legend=false} leaves it out. A module's color is its kind's (speed blue, productivity red, efficiency green, quality purple), lighter for a lower tier. \key{notes=false} leaves out the notes.
 
 	\subsection{The look of inserters and pipes}
 	\label{sec:looks}
@@ -727,7 +778,7 @@
 		\end{pictures}
 	\end{center}
 
-	A layout file names the fluid in a pipe with the field \texttt{fluid}, and every piece joined to that pipe, through pumps and under the ground, takes the fluid. Its color runs down the middle of the pipes, and the legend names it. The fluids of the game and of Space Age keep colors near their colors in the game, such as blue water and purple petroleum gas, and \key{item colors} sets a fluid's color as it sets an item's. \key{fluids=false} leaves the fluids out.
+	A layout file names the fluid in a pipe or a storage tank with the field \texttt{fluid}, and every piece joined to it, through pumps, tanks, and under the ground, takes the fluid. A network that no piece names takes its fluid from what it joins: water from an offshore pump, crude oil from a pumpjack, water and steam from a boiler or a heat exchanger, steam from a steam engine or turbine, fuel and oxidizer from a thruster. When \textsf{beltmap} finds the game's data (section~\ref{sec:icons}), a crafting machine's recipe fills the machine's fluid connections as in the game: its fluid ingredients the inputs in order, its fluid results the outputs. A machine of the six above whose recipe takes no fluid then has no fluid connections either. Its color runs down the middle of the pipes, and the legend names it. The fluids of the game and of Space Age keep colors near their colors in the game, such as blue water and purple petroleum gas, and \key{item colors} sets a fluid's color as it sets an item's. \key{fluids=false} leaves the fluids out.
 
 	\subsection{The layout file}
 
@@ -739,13 +790,13 @@
 		\midrule
 		\texttt{name} & all & the game's internal name: \texttt{fast-transport-belt}, \texttt{assembling-machine-3}, \texttt{bulk-inserter} \\
 		\texttt{x}, \texttt{y} & all & column and row of the top left tile \\
-		\texttt{dir} & belts, inserters, machines, pipes to ground, pumps & \texttt{N}, \texttt{E}, \texttt{S}, or \texttt{W}: the way the belt runs, the way the inserter moves items, the way the machine faces, the side the pipe to ground is open to, or the way the pump pumps (\texttt{N} when not given) \\
+		\texttt{dir} & belts, inserters, machines, buildings, pipes to ground, pumps & \texttt{N}, \texttt{E}, \texttt{S}, or \texttt{W}: the way the belt runs, the way the inserter moves items, the way the machine or building faces, the side the pipe to ground is open to, or the way the pump pumps (\texttt{N} when not given) \\
 		\texttt{type} & underground belts & \texttt{input} (the default) or \texttt{output} \\
 		\texttt{left}, \texttt{right} & belts & the item on each lane, seen going the belt's way: on a belt running east, \texttt{left} is the north lane \\
 		\texttt{recipe} & machines & the recipe; its name picks the plate's color and icon \\
-		\texttt{modules} & machines, beacons & a list of module names, one per slot \\
+		\texttt{modules} & machines, beacons, mining drills & a list of module names, one per slot \\
 		\texttt{filter} & inserters & an item name, or a list of them \\
-		\texttt{fluid} & pipes, pipes to ground, pumps & the fluid in the pipe, which every piece joined to it takes \\
+		\texttt{fluid} & pipes, pumps, storage tanks & the fluid in the pipe or tank, which every piece joined to it takes \\
 		\texttt{note} & machines, beacons & a short line of text, such as a rate; \texttt{\textbackslash n} starts a new line \\
 		\texttt{size} & others & \texttt{[w, h]}: draws an entity \textsf{beltmap} does not know as a box \\
 		\bottomrule
@@ -772,7 +823,7 @@
 
 	\subsection{From a blueprint string}
 
-	A blueprint string gives the same entities with their recipes, modules, inserter filters, and the way each machine, pipe to ground, and pump faces, and the picture widens to hold them all. A blueprint holds no lane items, no fluids, and no notes, and Factorio 2.0 stores no recipe for a furnace, so a furnace's plate stays empty. In a blueprint an inserter's direction points to where it picks up, and \textsf{beltmap} draws the arrow the way items move.
+	A blueprint string gives the same entities with their recipes, modules, inserter filters, and the way each machine, building, pipe to ground, and pump faces, and the picture widens to hold them all. A blueprint holds no lane items, no fluids (\textsf{beltmap} takes them from the buildings and the recipes, as above), and no notes, and Factorio 2.0 stores no recipe for a furnace, so a furnace's plate stays empty. In a blueprint an inserter's direction points to where it picks up, and \textsf{beltmap} draws the arrow the way items move.
 
 	\subsection{Analyses and blueprints written}
 
@@ -929,9 +980,10 @@ python beltmap_export.py examples/f00_9x10.json --keys "mix, labels" --gif f00.g
 	\begin{itemize}
 		\item Lua\LaTeX{} only: the package stops with a message under pdf\LaTeX{} or Xe\LaTeX. The TikZ library alone runs anywhere.
 		\item Blueprints were tested in Factorio 2.1.24 only. Strings in 1.1 numbering went through that version's import, not into Factorio 1.1. Written in 1.1 numbering, a filter loses its quality.
-		\item Entities other than belts, underground belts, splitters, crafting machines, beacons, inserters, pipes, pipes to ground, pumps, and electric poles are left out, and counted in the log. A layout file draws one as a box when it gives the size; in a blueprint a modded machine is left out.
+		\item Entities other than belts, underground belts, splitters, inserters, pipes, pipes to ground, pumps, electric poles, and the machines and buildings drawn in section~\ref{sec:production} are left out, and counted in the log. So are diagonal and curved rails. A layout file draws one as a box when it gives the size; in a blueprint a modded machine is left out.
 		\item Machines, beacons, inserters, pipes, and poles in blueprints were checked against the blueprints and prototypes in the game's data files, not imported into the game.
-		\item A pipe is joined to every fluid connection a machine can have, even one the game closes because the machine's recipe takes no fluid.
+		\item Without the game's data, pipes take no fluid from recipes, and a machine with a recipe keeps every fluid connection it can have, even one the game closes because the recipe takes no fluid. Recipes that the game's data makes in code, such as barreling and recycling, give no fluids.
+		\item Heat pipes are drawn but not joined, and an offshore pump gives water on every planet unless the layout file names its fluid.
 		\item A note longer than one line of the machine's width runs over the recipe plate.
 		\item A layout file repeats downward only; \key{flow} turns the picture after.
 		\item The period mark reads \emph{repeats every $p$ rows}, in English.

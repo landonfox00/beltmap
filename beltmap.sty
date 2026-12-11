@@ -25,7 +25,7 @@
 %   \usetikzlibrary{beltmap}        the glyphs by hand, in any tikzpicture
 % Reading, tracing and the TikZ code are done in beltmap.lua.  See beltmap-doc.pdf.
 \NeedsTeXFormat{LaTeX2e}[2024-06-01]
-\ProvidesExplPackage{beltmap}{2026-11-23}{0.6}{Schematic pictures of Factorio belt layouts}
+\ProvidesExplPackage{beltmap}{2026-12-11}{0.7}{Schematic pictures of Factorio belt layouts}
 
 \sys_if_engine_luatex:F
 	{
@@ -44,8 +44,9 @@
 \ExplSyntaxOn
 % Production layouts.  \BeltmapInk{color}{text}: the text in black on a light color, in white
 % on a dark one.  The legend: \BeltmapLegendItem{color}{text or icon}{mark}{name} shows an
-% item's plate and name, \BeltmapLegendModule{color}{name} a module's square and name, and
-% \BeltmapLegendSep stands between two entries, where a line may break.
+% item's plate and name, \BeltmapLegendModule{color}{name} a module's square and name,
+% \BeltmapLegendInserter{color}{name} a kind of inserter's bar and name, and \BeltmapLegendSep
+% stands between two entries, where a line may break.
 \tl_new:N \l__beltmap_spec_tl
 \tl_new:N \l__beltmap_gray_tl
 \cs_new_protected:Npn \BeltmapInk #1#2
@@ -74,6 +75,14 @@
 			{
 				\setlength \fboxsep { 0pt }
 				\raisebox { 0.1em } { \textcolor {#1} { \rule { 0.6em } { 0.6em } } }
+				\nobreak \, #2
+			}
+	}
+\cs_new_protected:Npn \BeltmapLegendInserter #1#2
+	{
+		\mbox
+			{
+				\raisebox { 0.22em } { \textcolor {#1} { \rule { 0.9em } { 0.3em } } }
 				\nobreak \, #2
 			}
 	}
@@ -165,7 +174,8 @@
 
 \keys_define:nn { beltmap }
 	{
-		theme .tl_set:N = \l__beltmap_theme_tl ,
+		% expanded, so that a theme named by a macro (a \foreach variable) reaches beltmap.lua by name
+		theme .code:n = { \tl_set:Ne \l__beltmap_theme_tl {#1} } ,
 		theme .initial:n = schematic ,
 		tile .tl_set:N = \l__beltmap_tile_tl ,
 		tile .initial:n = 4.4mm ,

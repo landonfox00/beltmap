@@ -1,0 +1,18 @@
+% A theme named by a macro, as in a \foreach loop, reaches beltmap.lua by its name, so that the
+% print theme's grays apply.
+% test: engine=lualatex
+% test: expect=ok
+% test: log-contains=theme reached by name
+% test: log-lacks=theme not expanded
+\documentclass{article}
+\usepackage{beltmap}
+\input{paths}
+\ExplSyntaxOn
+\NewDocumentCommand \checktheme { } { \str_if_eq:VnTF \l__beltmap_theme_tl { print } { \typeout{theme~reached~by~name} } { \typeout{theme~not~expanded} } }
+\ExplSyntaxOff
+\begin{document}
+\foreach \th in {print} {%
+	\beltmapset{theme=\th}\checktheme
+	\beltlayout[tile=3mm]{\examples/circuits.json}%
+}
+\end{document}

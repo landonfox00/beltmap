@@ -1,0 +1,160 @@
+alt: Production layout of 8 by 7 tiles: 2 machines (1 copper cable, 1 electronic circuit), 4 inserters, 2 electric poles, 14 belt tiles. Belt lanes are colored by the item they carry; 2 inputs enter on the left and 2 outputs leave on the right.
+caption: 8$\times$7 \textperiodcentered\ 2 machines \textperiodcentered\ 4 inserters
+
+== tikz: default
+\definecolor{bmc0}{RGB}{219,120,48}
+\definecolor{bmc1}{RGB}{85,71,178}
+\definecolor{bmx1}{RGB}{0,114,178}
+\definecolor{bmx2}{RGB}{213,94,0}
+\definecolor{bmx3}{RGB}{0,158,115}
+\definecolor{bmx4}{RGB}{204,121,167}
+\definecolor{bmm0}{RGB}{230,129,100}
+\definecolor{bmm1}{RGB}{40,110,215}
+\path[bm grid] (-1,0) grid[step=1] (9,-7);
+\path[bm end] (8,0) rectangle (9,-7);
+\path[bm end] (-1,0) rectangle (0,-7);
+\path[bm frame] (-1,0) rectangle (9,-7);
+\path[bm tunnel=bm-idle] (3.92,-6.5) -- (6.08,-6.5);
+\pic at (1.5,-3.5) {bm building={assembling-machine-2}{3}{3}};
+\path[bm plate=bmx1] (0.87,-2.87) rectangle (2.13,-4.13);
+\node[bm plate text] at (1.5,-3.5) {\BeltmapInk{bmx1}{CC}};
+\path[bm module=bmm1] (1.1,-4.4) rectangle (1.46,-4.76);
+\path[bm module=bmm1] (1.54,-4.4) rectangle (1.9,-4.76);
+\pic at (5.5,-3.5) {bm building={assembling-machine-2}{3}{3}};
+\path[bm plate=bmx3] (4.87,-2.87) rectangle (6.13,-4.13);
+\node[bm plate text] at (5.5,-3.5) {\BeltmapInk{bmx3}{EC}};
+\path[bm module=bmm0] (5.1,-4.4) rectangle (5.46,-4.76);
+\path[bm module=bmm0] (5.54,-4.4) rectangle (5.9,-4.76);
+\node[bm note, anchor=north] at (5.5,-2.2) {+8\%};
+\path[bm belt=bm-idle] (-1,-0.5) -- (9,-0.5);
+\path[bm belt=bm-idle] (-1,-6.5) -- (3.49,-6.5);
+\path[bm belt=bm-idle] (6.51,-6.5) -- (9,-6.5);
+\path[bm band={bmx4}{0.5}] (-1,-0.385) -- (0,-0.385) -- (1,-0.385) -- (2,-0.385) -- (3,-0.385) -- (4,-0.385) -- (5,-0.385) -- (6,-0.385) -- (7,-0.385) -- (8,-0.385) -- (9,-0.385);
+\path[bm band={bmx2}{0.5}] (-1,-0.615) -- (0,-0.615) -- (1,-0.615) -- (2,-0.615) -- (3,-0.615) -- (4,-0.615) -- (5,-0.615) -- (6,-0.615) -- (7,-0.615) -- (8,-0.615) -- (9,-0.615);
+\path[bm band={bmx3}{0.5}] (6.51,-6.615) -- (7,-6.615) -- (8,-6.615) -- (9,-6.615);
+\pic at (0.75,-0.5) {bm head=right};
+\pic at (1.75,-0.5) {bm head=right};
+\pic at (2.75,-0.5) {bm head=right};
+\pic at (3.75,-0.5) {bm head=right};
+\pic at (4.75,-0.5) {bm head=right};
+\pic at (5.75,-0.5) {bm head=right};
+\pic at (6.75,-0.5) {bm head=right};
+\pic at (7.75,-0.5) {bm head=right};
+\pic at (0.75,-6.5) {bm head=right};
+\pic at (1.75,-6.5) {bm head=right};
+\pic at (2.75,-6.5) {bm head=right};
+\pic at (7.75,-6.5) {bm head=right};
+\pic at (3.5,-6.5) {bm entrance={right}};
+\pic at (6.5,-6.5) {bm exit={right}};
+\pic at (3.5,-1.5) {bm pole=medium};
+\pic at (4.5,-6.5) {bm pole=medium};
+\pic at (1.5,-1.5) {bm inserter={down, item=bmx2, tier=fast}};
+\pic at (5.5,-1.5) {bm inserter={down, item=bmx4, tier=fast}};
+\pic at (3.5,-3.5) {bm inserter={right, item=bmx1, tier=fast}};
+\pic at (6.5,-5.5) {bm inserter={down, item=bmx3, tier=basic}};
+\node[bm legend, anchor=north west, text width=14\bmunit] at (-1,-7.6) {\BeltmapLegendItem{bmx1}{text}{CC}{copper cable}\BeltmapLegendSep \BeltmapLegendItem{bmx2}{text}{CP}{copper plate}\BeltmapLegendSep \BeltmapLegendItem{bmx3}{text}{EC}{electronic circuit}\BeltmapLegendSep \BeltmapLegendItem{bmx4}{text}{IP}{iron plate}\BeltmapLegendSep \BeltmapLegendModule{bmm0}{productivity module 2}\BeltmapLegendSep \BeltmapLegendModule{bmm1}{speed module}\BeltmapLegendSep \BeltmapLegendInserter{bm-i-basic}{inserter}\BeltmapLegendSep \BeltmapLegendInserter{bm-i-fast}{fast inserter}};
+
+== tikz: print
+\definecolor{bmc0}{RGB}{219,120,48}
+\definecolor{bmc1}{RGB}{85,71,178}
+\definecolor{bmx1}{RGB}{40,40,40}
+\definecolor{bmx2}{RGB}{150,150,150}
+\definecolor{bmx3}{RGB}{95,95,95}
+\definecolor{bmx4}{RGB}{200,200,200}
+\definecolor{bmm0}{RGB}{158,158,158}
+\definecolor{bmm1}{RGB}{60,60,60}
+\path[bm grid] (-1,0) grid[step=1] (9,-7);
+\path[bm end] (8,0) rectangle (9,-7);
+\path[bm end] (-1,0) rectangle (0,-7);
+\path[bm frame] (-1,0) rectangle (9,-7);
+\path[bm tunnel=bm-idle] (3.92,-6.5) -- (6.08,-6.5);
+\pic at (1.5,-3.5) {bm building={assembling-machine-2}{3}{3}};
+\path[bm plate=bmx1] (0.87,-2.87) rectangle (2.13,-4.13);
+\node[bm plate text] at (1.5,-3.5) {\BeltmapInk{bmx1}{CC}};
+\path[bm module=bmm1] (1.1,-4.4) rectangle (1.46,-4.76);
+\path[bm module=bmm1] (1.54,-4.4) rectangle (1.9,-4.76);
+\pic at (5.5,-3.5) {bm building={assembling-machine-2}{3}{3}};
+\path[bm plate=bmx3] (4.87,-2.87) rectangle (6.13,-4.13);
+\node[bm plate text] at (5.5,-3.5) {\BeltmapInk{bmx3}{EC}};
+\path[bm module=bmm0] (5.1,-4.4) rectangle (5.46,-4.76);
+\path[bm module=bmm0] (5.54,-4.4) rectangle (5.9,-4.76);
+\node[bm note, anchor=north] at (5.5,-2.2) {+8\%};
+\path[bm belt=bm-idle] (-1,-0.5) -- (9,-0.5);
+\path[bm belt=bm-idle] (-1,-6.5) -- (3.49,-6.5);
+\path[bm belt=bm-idle] (6.51,-6.5) -- (9,-6.5);
+\path[bm band={bmx4}{0.5}] (-1,-0.45) -- (0,-0.45) -- (1,-0.45) -- (2,-0.45) -- (3,-0.45) -- (4,-0.45) -- (5,-0.45) -- (6,-0.45) -- (7,-0.45) -- (8,-0.45) -- (9,-0.45);
+\path[bm band={bmx2}{0.5}] (-1,-0.55) -- (0,-0.55) -- (1,-0.55) -- (2,-0.55) -- (3,-0.55) -- (4,-0.55) -- (5,-0.55) -- (6,-0.55) -- (7,-0.55) -- (8,-0.55) -- (9,-0.55);
+\path[bm band={bmx3}{0.5}] (6.51,-6.55) -- (7,-6.55) -- (8,-6.55) -- (9,-6.55);
+\pic at (0.75,-0.5) {bm head=right};
+\pic at (1.75,-0.5) {bm head=right};
+\pic at (2.75,-0.5) {bm head=right};
+\pic at (3.75,-0.5) {bm head=right};
+\pic at (4.75,-0.5) {bm head=right};
+\pic at (5.75,-0.5) {bm head=right};
+\pic at (6.75,-0.5) {bm head=right};
+\pic at (7.75,-0.5) {bm head=right};
+\pic at (0.75,-6.5) {bm head=right};
+\pic at (1.75,-6.5) {bm head=right};
+\pic at (2.75,-6.5) {bm head=right};
+\pic at (7.75,-6.5) {bm head=right};
+\pic at (3.5,-6.5) {bm entrance={right}};
+\pic at (6.5,-6.5) {bm exit={right}};
+\pic at (3.5,-1.5) {bm pole=medium};
+\pic at (4.5,-6.5) {bm pole=medium};
+\pic at (1.5,-1.5) {bm inserter={down, item=bmx2, tier=fast}};
+\pic at (5.5,-1.5) {bm inserter={down, item=bmx4, tier=fast}};
+\pic at (3.5,-3.5) {bm inserter={right, item=bmx1, tier=fast}};
+\pic at (6.5,-5.5) {bm inserter={down, item=bmx3, tier=basic}};
+\node[bm legend, anchor=north west, text width=14\bmunit] at (-1,-7.6) {\BeltmapLegendItem{bmx1}{text}{CC}{copper cable}\BeltmapLegendSep \BeltmapLegendItem{bmx2}{text}{CP}{copper plate}\BeltmapLegendSep \BeltmapLegendItem{bmx3}{text}{EC}{electronic circuit}\BeltmapLegendSep \BeltmapLegendItem{bmx4}{text}{IP}{iron plate}\BeltmapLegendSep \BeltmapLegendModule{bmm0}{productivity module 2}\BeltmapLegendSep \BeltmapLegendModule{bmm1}{speed module}};
+
+== tikz: claw, outline, no fluids, no legend
+\definecolor{bmc0}{RGB}{219,120,48}
+\definecolor{bmc1}{RGB}{85,71,178}
+\definecolor{bmx1}{RGB}{0,114,178}
+\definecolor{bmx2}{RGB}{213,94,0}
+\definecolor{bmx3}{RGB}{0,158,115}
+\definecolor{bmx4}{RGB}{204,121,167}
+\definecolor{bmm0}{RGB}{230,129,100}
+\definecolor{bmm1}{RGB}{40,110,215}
+\path[bm grid] (-1,0) grid[step=1] (9,-7);
+\path[bm end] (8,0) rectangle (9,-7);
+\path[bm end] (-1,0) rectangle (0,-7);
+\path[bm frame] (-1,0) rectangle (9,-7);
+\path[bm tunnel=bm-idle] (3.92,-6.5) -- (6.08,-6.5);
+\pic at (1.5,-3.5) {bm building={assembling-machine-2}{3}{3}};
+\path[bm plate=bmx1] (0.87,-2.87) rectangle (2.13,-4.13);
+\node[bm plate text] at (1.5,-3.5) {\BeltmapInk{bmx1}{CC}};
+\path[bm module=bmm1] (1.1,-4.4) rectangle (1.46,-4.76);
+\path[bm module=bmm1] (1.54,-4.4) rectangle (1.9,-4.76);
+\pic at (5.5,-3.5) {bm building={assembling-machine-2}{3}{3}};
+\path[bm plate=bmx3] (4.87,-2.87) rectangle (6.13,-4.13);
+\node[bm plate text] at (5.5,-3.5) {\BeltmapInk{bmx3}{EC}};
+\path[bm module=bmm0] (5.1,-4.4) rectangle (5.46,-4.76);
+\path[bm module=bmm0] (5.54,-4.4) rectangle (5.9,-4.76);
+\node[bm note, anchor=north] at (5.5,-2.2) {+8\%};
+\path[bm belt=bm-idle] (-1,-0.5) -- (9,-0.5);
+\path[bm belt=bm-idle] (-1,-6.5) -- (3.49,-6.5);
+\path[bm belt=bm-idle] (6.51,-6.5) -- (9,-6.5);
+\path[bm band={bmx4}{0.5}] (-1,-0.385) -- (0,-0.385) -- (1,-0.385) -- (2,-0.385) -- (3,-0.385) -- (4,-0.385) -- (5,-0.385) -- (6,-0.385) -- (7,-0.385) -- (8,-0.385) -- (9,-0.385);
+\path[bm band={bmx2}{0.5}] (-1,-0.615) -- (0,-0.615) -- (1,-0.615) -- (2,-0.615) -- (3,-0.615) -- (4,-0.615) -- (5,-0.615) -- (6,-0.615) -- (7,-0.615) -- (8,-0.615) -- (9,-0.615);
+\path[bm band={bmx3}{0.5}] (6.51,-6.615) -- (7,-6.615) -- (8,-6.615) -- (9,-6.615);
+\pic at (0.75,-0.5) {bm head=right};
+\pic at (1.75,-0.5) {bm head=right};
+\pic at (2.75,-0.5) {bm head=right};
+\pic at (3.75,-0.5) {bm head=right};
+\pic at (4.75,-0.5) {bm head=right};
+\pic at (5.75,-0.5) {bm head=right};
+\pic at (6.75,-0.5) {bm head=right};
+\pic at (7.75,-0.5) {bm head=right};
+\pic at (0.75,-6.5) {bm head=right};
+\pic at (1.75,-6.5) {bm head=right};
+\pic at (2.75,-6.5) {bm head=right};
+\pic at (7.75,-6.5) {bm head=right};
+\pic at (3.5,-6.5) {bm entrance={right}};
+\pic at (6.5,-6.5) {bm exit={right}};
+\pic at (3.5,-1.5) {bm pole=medium};
+\pic at (4.5,-6.5) {bm pole=medium};
+\pic at (1.5,-1.5) {bm inserter={down, item=bmx2, tier=fast}};
+\pic at (5.5,-1.5) {bm inserter={down, item=bmx4, tier=fast}};
+\pic at (3.5,-3.5) {bm inserter={right, item=bmx1, tier=fast}};
+\pic at (6.5,-5.5) {bm inserter={down, item=bmx3, tier=basic}};
