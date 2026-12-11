@@ -3839,9 +3839,10 @@ local function pipe_network(things)
 			end
 		end
 	end
-	-- a pump's two tiles, and pairs of pipes to ground: one looks back along its tunnel for the
-	-- first that faces the other way
-	local pairs_ = {}
+	-- a pump's two tiles, and pairs of pipes to ground: each looks back along its tunnel for the
+	-- nearest that faces it, and two that find each other are a pair, so a pipe to ground has at
+	-- most one partner
+	local pairs_, nearest = {}, {}
 	for _, k in ipairs(keys) do
 		local pc = piece[k]
 		if pc.kind == 'pump' then
@@ -3852,11 +3853,17 @@ local function pipe_network(things)
 				local uk = at(pc.x + VEC[back][1] * n, pc.y + VEC[back][2] * n)
 				local u = piece[uk]
 				if u and u.kind == 'underground' and u.open == back then
-					if k < uk then pairs_[#pairs_ + 1] = { pc, u } end
-					union(k, uk)
+					nearest[k] = uk
 					break
 				end
 			end
+		end
+	end
+	for _, k in ipairs(keys) do
+		local uk = nearest[k]
+		if uk and nearest[uk] == k and k < uk then
+			pairs_[#pairs_ + 1] = { piece[k], piece[uk] }
+			union(k, uk)
 		end
 	end
 	local fluid = {}

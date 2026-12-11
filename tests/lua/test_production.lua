@@ -427,6 +427,13 @@ return {
 		T.eq(r[6].w .. 'x' .. r[6].h, '1x2')
 		T.eq(r[1].facing, nil)
 		T.eq(#select(3, bm.pipe_network(R.things)), 1, 'still a pair')
+		-- a pipe to ground pairs with the nearest that faces it, and only if that one pairs back
+		local U = layout('{"entities": [{"name": "pipe-to-ground", "x": 0, "y": 0, "dir": "W", "fluid": "steam"}, {"name": "pipe-to-ground", "x": 3, "y": 0, "dir": "W"},' ..
+			' {"name": "pipe-to-ground", "x": 6, "y": 0, "dir": "E"}]}')
+		local up, _, upairs = bm.pipe_network(U.things)
+		T.eq(#upairs, 1, 'one pair, not two')
+		T.eq(upairs[1][1].x + upairs[1][2].x, 9, 'the two at 3 and 6')
+		T.eq(up['6,0'].fluid, nil, 'no fluid from the one left alone')
 	end },
 	{ 'pipes and inserters read from a blueprint', function()
 		for _, v in ipairs({ { { 2, 0, 28 }, 4 }, { { 1, 1, 110 }, 2 } }) do
