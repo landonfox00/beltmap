@@ -71,7 +71,7 @@ return {
 		local L = layout([[{"size": [6, 4], "entities": [
 			{"name": "fast-transport-belt", "x": 2, "y": 1, "dir": "E"},
 			{"name": "wooden-chest", "x": 4, "y": 1, "size": [1, 1]},
-			{"name": "pipe", "x": 0, "y": 0}]}]])
+			{"name": "storage-tank", "x": 0, "y": 0}]}]])
 		T.eq(L.w, 6)
 		T.eq(L.h, 4)
 		T.eq(L.cells['2,1'].tier, 'red')
@@ -79,7 +79,7 @@ return {
 		T.eq(box.name, 'wooden-chest')
 		T.eq(box.x, 4)
 		T.eq(#L.skipped, 1)
-		T.eq(L.skipped[1], 'pipe')
+		T.eq(L.skipped[1], 'storage-tank')
 	end },
 	{ 'layout file: without a size, the layout starts at its top left entity', function()
 		local L = layout([[{"entities": [
@@ -96,7 +96,7 @@ return {
 		fails(function() layout('{"entities": [{"name": "transport-belt", "x": 0, "y": 0}]}') end, 'needs "dir"')
 		fails(function() layout('{"entities": [{"name": "inserter", "x": 0, "y": 0, "dir": "Q"}]}') end, '"dir" is N, E, S or W')
 		fails(function() layout('{"entities": [{"name": "inserter", "y": 0, "dir": "N"}]}') end, 'no column "x"')
-		fails(function() layout('{"entities": [{"name": "pipe", "x": 0, "y": 0}]}') end, 'no entity beltmap draws')
+		fails(function() layout('{"entities": [{"name": "storage-tank", "x": 0, "y": 0}]}') end, 'no entity beltmap draws')
 		fails(function() layout('{"repeat": {"rows": 0}, "entities": [{"name": "beacon", "x": 0, "y": 0}]}') end, '"repeat" is {"rows": p}')
 		fails(function() layout('{"entities": [{"name": "underground-belt", "x": 0, "y": 0, "dir": "E", "type": "in"}]}') end, '"type" is input or output')
 	end },
@@ -182,7 +182,7 @@ return {
 			use_filters = true, filters = { { index = 1, name = 'coal' } } }
 		ents[#ents + 1] = { name = 'substation', position = { x = 9, y = 1 } }
 		ents[#ents + 1] = { name = 'medium-electric-pole', position = { x = 5.5, y = 1.5 } }
-		ents[#ents + 1] = { name = 'pipe', position = { x = 0.5, y = 5.5 } }
+		ents[#ents + 1] = { name = 'storage-tank', position = { x = 1.5, y = 6.5 } }
 		local L = bm.layout_from_text(blueprint(ents), nil, {})
 		T.ok(L.production)
 		T.eq(L.numbering, 16)
@@ -253,7 +253,7 @@ return {
 	{ 'picture: machines, inserters, poles, lanes, tunnels and the legend', function()
 		local s = picture(T.example('circuits.json'))
 		for _, needle in ipairs({ '{bm building={assembling-machine-', '\\BeltmapInk{bmx', '\\path[bm module=bmm',
-			'{bm inserter={down, item=bmx', '{bm inserter={right, item=bmx1}}', '{bm pole=medium}',
+			'{bm inserter={down, item=bmx', '{bm inserter={right, item=bmx1, tier=fast}}', '{bm pole=medium}',
 			'\\path[bm band={bmx', '\\path[bm belt=bm-idle]', '\\BeltmapLegendItem{bmx1}{text}{CC}{copper cable}',
 			'\\BeltmapLegendModule{bmm', '{+8\\%}' }) do
 			T.ok(has(s, needle), 'missing ' .. needle)
@@ -386,6 +386,67 @@ return {
 			T.eq(b[2].w .. 'x' .. b[2].h .. ' at ' .. b[2].x .. ',' .. b[2].y, '2x3 at 5,0')
 		end
 	end },
+	{ 'pipes: pieces, joins, pairs under the ground, and the fluid of a network', function()
+		-- a chemical plant with a pipe at each south connection, joined by a line that goes under
+		-- the ground to a pump; a pipe beside the plant that meets no connection
+		local L = layout([[{"entities": [
+			{"name": "chemical-plant", "x": 0, "y": 1},
+			{"name": "pipe", "x": 0, "y": 4}, {"name": "pipe", "x": 1, "y": 4}, {"name": "pipe", "x": 2, "y": 4, "fluid": "water"},
+			{"name": "pipe-to-ground", "x": 3, "y": 4, "dir": "W"}, {"name": "pipe-to-ground", "x": 7, "y": 4, "dir": "E"},
+			{"name": "pump", "x": 8, "y": 4, "dir": "E"},
+			{"name": "pipe", "x": 3, "y": 2},
+			{"name": "fast-inserter", "x": 1, "y": 0, "dir": "S"}]}]])
+		local p = things(L, 'pipe')
+		T.eq(#p, 7)
+		T.eq(p[4].pipe, 'underground')
+		T.eq(p[4].facing, 3, 'open to the west')
+		T.eq(p[6].pipe, 'pump')
+		T.eq(p[6].w .. 'x' .. p[6].h, '2x1', 'a pump pumping east lies on its side')
+		local piece, keys, pairs_ = bm.pipe_network(L.things)
+		T.eq(#keys, 8, 'a pump is two pieces')
+		local function arms(k) local a = {} for _, d in ipairs(piece[k].arms) do a[#a + 1] = d end table.sort(a) return table.concat(a, ' ') end
+		T.eq(arms('0,4'), '0 1', 'east to the next pipe, north into the plant')
+		T.eq(arms('1,4'), '0 2', 'no connection of the plant above the middle')
+		T.eq(arms('2,4'), '0 1 2', 'into the plant, and east into the pipe to ground')
+		T.eq(arms('3,2'), '', 'beside the plant, where it has no connection')
+		T.eq(#pairs_, 1, 'one pair under the ground')
+		T.eq(piece['9,4'].fluid, 'water', 'the fluid crosses the pair and the pump')
+		T.eq(piece['3,2'].fluid, nil)
+		local s = picture(L)
+		for _, needle in ipairs({ '\\path[bm pipe under] (3.5,-4.5) -- (7.5,-4.5);', '\\path[bm pipe edge] ', '\\path[bm pipe core=bmx',
+			'\\path[bm pipe cap] (3.5,-2.5) circle[radius=0.2]', '\\path[bm pipe hole] ', '\\path[bm pipe flange] ',
+			'\\pic[rotate=-90] at (9,-4.5) {bm building={pump}{1}{2}};', '{bm inserter={down, tier=fast}}' }) do
+			T.ok(has(s, needle), 'missing ' .. needle)
+		end
+		T.ok(not has(picture(L, { fluids = false }), 'bm pipe core'), 'fluids=false')
+		T.ok(has(bm.describe(bm.prepare(L, {})), '1 machine, 1 inserter, 4 pipes, 2 pipes to ground, 1 pump'), bm.describe(bm.prepare(L, {})))
+		-- turned, a pump faces another way, and a plain pipe faces no way
+		local R = bm.rotate(L, 1)
+		local r = things(R, 'pipe')
+		T.eq(r[6].facing, nil, 'pumping north')
+		T.eq(r[6].w .. 'x' .. r[6].h, '1x2')
+		T.eq(r[1].facing, nil)
+		T.eq(#select(3, bm.pipe_network(R.things)), 1, 'still a pair')
+	end },
+	{ 'pipes and inserters read from a blueprint', function()
+		for _, v in ipairs({ { { 2, 0, 28 }, 4 }, { { 1, 1, 110 }, 2 } }) do
+			local B = bm.layout_from_text(blueprint({
+				{ entity_number = 1, name = 'pump', position = { x = 1, y = 0.5 }, direction = v[2] },
+				{ entity_number = 2, name = 'pipe-to-ground', position = { x = 3.5, y = 0.5 }, direction = 3 * v[2] },
+				{ entity_number = 3, name = 'pipe', position = { x = 2.5, y = 0.5 } },
+				{ entity_number = 4, name = 'stack-inserter', position = { x = 0.5, y = 2.5 } },
+				{ entity_number = 5, name = 'filter-inserter', position = { x = 1.5, y = 2.5 } } }, v[1]), 'blueprint', {})
+			local p = things(B, 'pipe')
+			T.eq(p[1].w .. 'x' .. p[1].h .. ' at ' .. p[1].x .. ',' .. p[1].y, '2x1 at 0,0', 'version ' .. v[1][1])
+			T.eq(p[1].facing, 1)
+			T.eq(p[2].facing, 3, 'a pipe to ground open to the west')
+			local ins = things(B, 'inserter')
+			T.eq(ins[1].tier, v[2] == 2 and 'bulk' or 'stack', '1.1\'s stack inserter is 2.0\'s bulk inserter')
+			T.eq(ins[2].tier, 'fast')
+			local piece, keys = bm.pipe_network(B.things)
+			T.eq(#keys, 4)
+		end
+	end },
 	{ 'describe and caption', function()
 		local st = bm.prepare(T.example('circuits.json'), {})
 		local d = bm.describe(st)
@@ -400,7 +461,7 @@ return {
 		local L = layout('{"entities": [{"name": "assembling-machine-1", "x": 0, "y": 0, "recipe": "iron-chest"}, {"name": "inserter", "x": 3, "y": 1, "dir": "E"}]}')
 		T.eq(next(L.cells), nil)
 		local s = picture(L)
-		T.ok(has(s, '{bm inserter={right, item=bmx1}}'), 'the chest maker hands out chests')
+		T.ok(has(s, '{bm inserter={right, item=bmx1, tier=basic}}'), 'the chest maker hands out chests')
 		T.ok(has(bm.describe(bm.prepare(L, {})), '1 machine (1 iron chest), 1 inserter'))
 	end },
 	{ 'names and notes are printed as written', function()

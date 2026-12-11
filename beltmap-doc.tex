@@ -637,7 +637,7 @@
 	\section{Production layouts}
 	\label{sec:production}
 
-	A production layout has crafting machines, beacons, inserters, and electric poles beside its belts. \textsf{beltmap} reads them from a blueprint string or from a layout file in its own format, and draws them with the belts. Items name the colors: each lane of a belt can carry an item, each machine shows its recipe's item, and each inserter takes the color of the item it moves.
+	A production layout has crafting machines, beacons, inserters, pipes, and electric poles beside its belts. \textsf{beltmap} reads them from a blueprint string or from a layout file in its own format, and draws them with the belts. Items name the colors: each lane of a belt can carry an item, each machine shows its recipe's item, each inserter takes the color of the item it moves, and a pipe can show the fluid it holds.
 
 	\begin{center}
 		\begin{pictures}{@{}c@{\qquad}c@{}}
@@ -669,7 +669,10 @@
 		\midrule
 		crafting machine & a drawing of the building, turned the way it faces; a plate in the color of its recipe's item, with the item's icon or initials, at most 1.5 tiles wide; a square per module along the bottom; the note along the top \\
 		beacon & an octagon whose ring, one piece a side, and hub take its modules' colors in turn; under the layout, its supply area, 3 tiles past its edge on every side, in its modules' colors blended, deeper where areas overlap; gray without modules \\
-		inserter & an arrow the way it moves items, in the color of its first filter item; a bar at the tail of a long-handed inserter \\
+		inserter & in the look \key{inserters} sets (section~\ref{sec:looks}), pointing the way it moves items, with the color of its first filter item \\
+		pipe & a tube through the middle of its tile, joined to the pieces beside it as in the game, with a flange where two pieces meet and a cap at a closed end; down the middle, the color of its fluid \\
+		pipe to ground & a round cap, and a dashed line under the layout to its pair \\
+		pump & a housing over its two tiles, with a lamp that points the way it pumps \\
 		electric pole & a disc; a big electric pole and a substation cover 2 by 2 tiles \\
 		belt, splitter & as in a belt layout; a belt with lane items shows each lane in its item's color over a gray belt \\
 		underground belt & as in a belt layout; the tunnel passes under machines and beacons, and with lane items its chevrons are halves, one per lane \\
@@ -679,6 +682,8 @@
 
 	An inserter without a filter takes the color of what it picks up when the layout tells: the recipe of the machine it takes from, or the item of a belt whose lanes carry one item. Otherwise it is drawn in the ink of the theme.
 
+	A pipe is joined to the pipes beside it, to the open end of a pipe to ground or a pump, and to a machine where the machine has a fluid connection in the game. A pipe to ground pairs with the first pipe to ground facing it within 10 tiles behind it.
+
 	A belt that crosses the edge of the layout runs one tile further, into an entry or exit line along that side, as in a belt layout. The edges across which a repeating layout goes on have none. The lines widen the picture but not the layout, whose size the description gives without them, and \key{ends=false} leaves them out.
 
 	Each item keeps one color for the whole document. The first item met takes the first color of a palette that color-blind readers can tell apart, and the \key{print} theme uses grays. \key{item colors} sets colors by name:
@@ -686,6 +691,43 @@
 \beltmapset{item colors={iron-plate=blue!50!black, copper-plate=orange}}
 	\end{Verbatim}
 	A legend under the picture names each item with its plate and each module with its square, and \key{legend=false} leaves it out. A module's color is its kind's (speed blue, productivity red, efficiency green, quality purple), lighter for a lower tier. \key{notes=false} leaves out the notes.
+
+	\subsection{The look of inserters and pipes}
+	\label{sec:looks}
+
+	\key{inserters} sets the look of the inserters, and \key{pipes} the look of the pipes. Every theme draws \key{arm} and \key{steel}, except \key{print}, which draws \key{arrow} and \key{outline} to read in black and white; \key{inserters=theme} and \key{pipes=theme} go back to the theme's. Each look of inserter, here with the six kinds of inserter of the game and of Space Age:
+
+	\begin{center}
+		\begin{tikzpicture}[bm tile=7mm, bm theme=schematic, alt={The four looks of inserter, one per row: arrow, claw, plate, and arm. Each row shows a burner inserter, an inserter, a long-handed inserter, a fast inserter, a bulk inserter, and a stack inserter, each moving an orange item up.}]
+			\foreach \look [count=\j] in {arrow, claw, plate, arm} {
+				\tikzset{bm inserters=\look}
+				\node[anchor=east, font=\small] at (0.6,-1.4*\j) {\texttt{\look}};
+				\foreach \tier [count=\i] in {burner, basic, long, fast, bulk, stack} {
+					\ifnum\i=3
+						\pic at (2*\i,-1.4*\j) {bm inserter={up, tier=\tier, item=orange!85!black, long}};
+					\else
+						\pic at (2*\i,-1.4*\j) {bm inserter={up, tier=\tier, item=orange!85!black}};
+					\fi
+				}
+			}
+			\foreach \lbl [count=\i] in {burner, inserter, long, fast, bulk, stack} {
+				\node[anchor=north, font=\small] at (2*\i,-6.3) {\lbl};
+			}
+		\end{tikzpicture}
+	\end{center}
+
+	\key{arrow} draws an arrow in the item's color. The other three show each kind in its color in the game: burner gray, inserter yellow, long-handed red, fast blue, bulk green, and stack white. \key{claw} draws a turntable and an arm whose claw holds the item, \key{plate} a plate with the kind's color along the side it picks up from, and \key{arm} a round base and an arm whose head is an arrow in the item's color. A long-handed inserter has a bar at its tail in \key{arrow}, a second stripe in \key{plate}, and a joint in its arm in \key{claw} and \key{arm}.
+
+	\key{steel} draws pipes in the theme's grays, \key{brass} in brass, and \key{outline} as an outline in the theme's ink, shown here with \texttt{examples/plastic.json}:
+
+	\begin{center}
+		\begin{pictures}{@{}c@{\quad}c@{\quad}c@{}}
+			\beltlayout[tile=3.4mm, legend=false]{examples/plastic.json} & \beltlayout[tile=3.4mm, legend=false, pipes=brass]{examples/plastic.json} & \beltlayout[tile=3.4mm, legend=false, pipes=outline]{examples/plastic.json} \\[2pt]
+			\small\key{steel} & \small\key{brass} & \small\key{outline}
+		\end{pictures}
+	\end{center}
+
+	A layout file names the fluid in a pipe with the field \texttt{fluid}, and every piece joined to that pipe, through pumps and under the ground, takes the fluid. Its color runs down the middle of the pipes, and the legend names it. The fluids of the game and of Space Age keep colors near their colors in the game, such as blue water and purple petroleum gas, and \key{item colors} sets a fluid's color as it sets an item's. \key{fluids=false} leaves the fluids out.
 
 	\subsection{The layout file}
 
@@ -697,12 +739,13 @@
 		\midrule
 		\texttt{name} & all & the game's internal name: \texttt{fast-transport-belt}, \texttt{assembling-machine-3}, \texttt{bulk-inserter} \\
 		\texttt{x}, \texttt{y} & all & column and row of the top left tile \\
-		\texttt{dir} & belts, inserters, machines & \texttt{N}, \texttt{E}, \texttt{S}, or \texttt{W}: the way the belt runs, the way the inserter moves items, or the way the machine faces (\texttt{N} when not given) \\
+		\texttt{dir} & belts, inserters, machines, pipes to ground, pumps & \texttt{N}, \texttt{E}, \texttt{S}, or \texttt{W}: the way the belt runs, the way the inserter moves items, the way the machine faces, the side the pipe to ground is open to, or the way the pump pumps (\texttt{N} when not given) \\
 		\texttt{type} & underground belts & \texttt{input} (the default) or \texttt{output} \\
 		\texttt{left}, \texttt{right} & belts & the item on each lane, seen going the belt's way: on a belt running east, \texttt{left} is the north lane \\
 		\texttt{recipe} & machines & the recipe; its name picks the plate's color and icon \\
 		\texttt{modules} & machines, beacons & a list of module names, one per slot \\
 		\texttt{filter} & inserters & an item name, or a list of them \\
+		\texttt{fluid} & pipes, pipes to ground, pumps & the fluid in the pipe, which every piece joined to it takes \\
 		\texttt{note} & machines, beacons & a short line of text, such as a rate; \texttt{\textbackslash n} starts a new line \\
 		\texttt{size} & others & \texttt{[w, h]}: draws an entity \textsf{beltmap} does not know as a box \\
 		\bottomrule
@@ -729,7 +772,7 @@
 
 	\subsection{From a blueprint string}
 
-	A blueprint string gives the same entities with their recipes, modules, inserter filters, and the way each machine faces, and the picture widens to hold them all. A blueprint holds no lane items and no notes, and Factorio 2.0 stores no recipe for a furnace, so a furnace's plate stays empty. In a blueprint an inserter's direction points to where it picks up, and \textsf{beltmap} draws the arrow the way items move.
+	A blueprint string gives the same entities with their recipes, modules, inserter filters, and the way each machine, pipe to ground, and pump faces, and the picture widens to hold them all. A blueprint holds no lane items, no fluids, and no notes, and Factorio 2.0 stores no recipe for a furnace, so a furnace's plate stays empty. In a blueprint an inserter's direction points to where it picks up, and \textsf{beltmap} draws the arrow the way items move.
 
 	\subsection{Analyses and blueprints written}
 
@@ -741,7 +784,7 @@
 \pic at (4,-1) {bm pole=substation};
 \pic at (7,-1.5) {bm building={assembling-machine-2}{3}{3}};
 	\end{Verbatim}
-	\texttt{bm building} takes a machine's name, width, and height, and draws it around the point facing north; a name it has no drawing for gets a rectangle in the style \texttt{bm machine}. The \key{print} theme draws the buildings in grays. A beacon is an octagon in \texttt{bm beacon}, with the pieces of its ring in \texttt{bm beacon ring=}\textit{color}, its hub in \texttt{bm beacon hub}, the quarters of the hub in \texttt{bm beacon light=}\textit{color}, and its supply area in \texttt{bm beacon range=}\textit{color}.
+	\texttt{bm building} takes a machine's name, width, and height, and draws it around the point facing north; a name it has no drawing for gets a rectangle in the style \texttt{bm machine}, and \texttt{bm building=\{pump\}\{1\}\{2\}} draws a pump in the colors of the pipes. \texttt{bm inserter} takes the kind of inserter as \texttt{tier=}\textit{kind}, one of \texttt{burner}, \texttt{basic}, \texttt{long}, \texttt{fast}, \texttt{bulk}, \texttt{stack}, and \texttt{other}, and draws it in the look that \texttt{bm inserters=}\textit{look} sets; \texttt{bm pipes=}\textit{look} sets the pipes' colors. The \key{print} theme draws the buildings in grays. A beacon is an octagon in \texttt{bm beacon}, with the pieces of its ring in \texttt{bm beacon ring=}\textit{color}, its hub in \texttt{bm beacon hub}, the quarters of the hub in \texttt{bm beacon light=}\textit{color}, and its supply area in \texttt{bm beacon range=}\textit{color}.
 
 	\section{Galleries, animations, and export}
 
@@ -834,7 +877,10 @@ python beltmap_export.py examples/f00_9x10.json --keys "mix, labels" --gif f00.g
 		\key{icons} & \key{true} & game icons from your copy of Factorio, or placeholders with \key{false} \\
 		\key{periods} & 2 & periods drawn of a repeating production layout \\
 		\key{legend}, \key{notes} & \key{true} & a production layout's legend, and the notes on its machines \\
-		\key{item colors} & & colors of items by name: \texttt{\{iron-plate=blue!50!black\}} \\
+		\key{item colors} & & colors of items and fluids by name: \texttt{\{iron-plate=blue!50!black\}} \\
+		\key{inserters} & the theme's & \key{arrow}, \key{claw}, \key{plate}, or \key{arm} \\
+		\key{pipes} & the theme's & \key{steel}, \key{brass}, or \key{outline} \\
+		\key{fluids} & \key{true} & the color of a pipe's fluid down its middle \\
 		\key{factorio data} & found & the game's \texttt{data} folder \\
 		\key{alt} & generated & alternative text in a tagged PDF \\
 		\key{annotate} & & TikZ code drawn after the layout \\
@@ -883,8 +929,9 @@ python beltmap_export.py examples/f00_9x10.json --keys "mix, labels" --gif f00.g
 	\begin{itemize}
 		\item Lua\LaTeX{} only: the package stops with a message under pdf\LaTeX{} or Xe\LaTeX. The TikZ library alone runs anywhere.
 		\item Blueprints were tested in Factorio 2.1.24 only. Strings in 1.1 numbering went through that version's import, not into Factorio 1.1. Written in 1.1 numbering, a filter loses its quality.
-		\item Entities other than belts, underground belts, splitters, crafting machines, beacons, inserters, and electric poles are left out, and counted in the log. A layout file draws one as a box when it gives the size; in a blueprint a modded machine is left out.
-		\item Machines, beacons, inserters, and poles in blueprints were checked against the blueprints and prototypes in the game's data files, not imported into the game.
+		\item Entities other than belts, underground belts, splitters, crafting machines, beacons, inserters, pipes, pipes to ground, pumps, and electric poles are left out, and counted in the log. A layout file draws one as a box when it gives the size; in a blueprint a modded machine is left out.
+		\item Machines, beacons, inserters, pipes, and poles in blueprints were checked against the blueprints and prototypes in the game's data files, not imported into the game.
+		\item A pipe is joined to every fluid connection a machine can have, even one the game closes because the machine's recipe takes no fluid.
 		\item A note longer than one line of the machine's width runs over the recipe plate.
 		\item A layout file repeats downward only; \key{flow} turns the picture after.
 		\item The period mark reads \emph{repeats every $p$ rows}, in English.

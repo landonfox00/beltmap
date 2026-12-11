@@ -59,7 +59,7 @@
 % ---------------------------------------------------------------------- glyph options
 \def\bm@reset{%
 	\def\bm@number{}\def\bm@dir{0}\def\bm@in{}\def\bm@out{}\def\bm@filter{}\def\bm@trim{}\def\bm@fcolor{bmf0}\def\bm@ficon{}%
-	\def\bm@item{bm-p-ink}\def\bm@long{}\def\bm@kind{medium}%
+	\def\bm@item{bm-p-ink}\def\bm@long{}\def\bm@kind{medium}\def\bm@tier{other}%
 }
 \def\bm@side#1{\ifx#1\bm@left 0.5\else -0.5\fi}
 \def\bm@left{left}
@@ -80,6 +80,7 @@
 	number/.store in=\bm@number,
 	item/.store in=\bm@item,
 	long/.code={\def\bm@long{1}},
+	tier/.store in=\bm@tier,
 	small/.code={\def\bm@kind{small}},
 	medium/.code={\def\bm@kind{medium}},
 	big/.code={\def\bm@kind{big}},
@@ -169,17 +170,56 @@
 % The look is the splitters': flat shapes in the theme's block color, and an outline only
 % where the theme draws one around an underground belt's exit.
 \def\bm@kmedium{medium}\def\bm@ksmall{small}\def\bm@kbig{big}\def\bm@ksubstation{substation}
+% An inserter is drawn pointing right (the way it moves items) and turned; \bm@item is the color
+% of its item, bm-i-\bm@tier the color of its kind, and \bm@long is 1 for a long-handed one.
+% arrow: an arrow in the item's color, with a bar at the tail of a long-handed one.
+\def\bm@ins@arrow{%
+	\ifx\bm@long\pgfutil@empty
+		\path[bm inserter arm=\bm@item] (-0.32,0) -- (0.1,0);
+	\else
+		\path[bm inserter tail] (-0.42,0.14) -- (-0.42,-0.14);
+		\path[bm inserter arm=\bm@item] (-0.42,0) -- (0.1,0);
+	\fi
+	\path[bm inserter head=\bm@item] (0.04,0.18) -- (0.38,0) -- (0.04,-0.18) -- cycle;}
+% claw: a platform and a turntable, the arm in the kind's color, a claw holding the item
+\def\bm@ins@claw{%
+	\path[bm inserter base, rounded corners=0.08\bmunit] (-0.4,-0.3) rectangle (0.12,0.3);
+	\path[bm inserter arm=bm-i-\bm@tier] (-0.16,0) -- (0.29,0);
+	\ifx\bm@long\pgfutil@empty\else\path[bm inserter joint=bm-i-\bm@tier] (0.07,0) circle[radius=0.08];\fi
+	\path[bm inserter hub] (-0.16,0) circle[radius=0.15];
+	\path[fill=bm-i-\bm@tier] (-0.16,0) circle[radius=0.06];
+	\path[bm inserter claw=bm-i-\bm@tier] (0.46,-0.13) -- (0.3,-0.13) -- (0.3,0.13) -- (0.46,0.13);
+	\path[bm inserter item=\bm@item] (0.33,-0.075) rectangle (0.48,0.075);}
+% plate: a plate with the kind's color along the side it picks up from (twice for a long-handed
+% one), and the arrow in the item's color
+\def\bm@ins@plate{%
+	\path[bm inserter base, rounded corners=0.07\bmunit] (-0.4,-0.4) rectangle (0.4,0.4);
+	\path[bm inserter stripe=bm-i-\bm@tier] (-0.4,-0.4) rectangle (-0.27,0.4);
+	\ifx\bm@long\pgfutil@empty\else\path[bm inserter stripe=bm-i-\bm@tier] (-0.22,-0.4) rectangle (-0.16,0.4);\fi
+	\path[bm inserter arm=\bm@item] (-0.12,0) -- (0.12,0);
+	\path[bm inserter head=\bm@item] (0.06,0.2) -- (0.36,0) -- (0.06,-0.2) -- cycle;}
+% arm: a round base, the arm in the kind's color, the head an arrow in the item's color
+\def\bm@ins@arm{%
+	\path[bm inserter base] (-0.2,0) circle[radius=0.24];
+	\path[bm inserter arm=bm-i-\bm@tier] (-0.2,0) -- (0.14,0);
+	\ifx\bm@long\pgfutil@empty\else\path[bm inserter joint=bm-i-\bm@tier] (-0.03,0) circle[radius=0.085];\fi
+	\path[bm inserter hub] (-0.2,0) circle[radius=0.1];
+	\path[bm inserter head=\bm@item] (0.08,0.21) -- (0.44,0) -- (0.08,-0.21) -- cycle;}
+\def\bm@ishape{arrow}
+% The colors of the kinds of inserter, as in the game; other is a modded one.
+\definecolor{bm-i-burner}{RGB}{92,92,98}
+\definecolor{bm-i-basic}{RGB}{230,180,40}
+\definecolor{bm-i-long}{RGB}{206,60,48}
+\definecolor{bm-i-fast}{RGB}{58,142,216}
+\definecolor{bm-i-bulk}{RGB}{112,182,48}
+\definecolor{bm-i-stack-white}{RGB}{226,226,220}
+\colorlet{bm-i-stack}{bm-i-stack-white}
+\definecolor{bm-i-other}{RGB}{150,154,160}
 \tikzset{
 	bm inserter/.pic={
 		\bm@set{#1}
 		\begin{scope}[rotate=\bm@dir]
-			\ifx\bm@long\pgfutil@empty
-				\path[bm inserter arm=\bm@item] (-0.32,0) -- (0.1,0);
-			\else
-				\path[bm inserter tail] (-0.42,0.14) -- (-0.42,-0.14);
-				\path[bm inserter arm=\bm@item] (-0.42,0) -- (0.1,0);
-			\fi
-			\path[bm inserter head=\bm@item] (0.04,0.18) -- (0.38,0) -- (0.04,-0.18) -- cycle;
+			\csname bm@ins@\bm@ishape\endcsname
 		\end{scope}
 	},
 	bm pole/.pic={
@@ -213,6 +253,39 @@
 	bm inserter arm/.style={draw=#1, line width=0.12\bmunit, line cap=round},
 	bm inserter head/.style={fill=#1, draw=#1, line width=0.05\bmunit, line join=round},
 	bm inserter tail/.style={draw=bm-p-edge, line width=0.07\bmunit, line cap=round},
+	bm inserter base/.style={fill=bm-p-beacon},
+	bm inserter hub/.style={fill=bm-p-edge},
+	bm inserter joint/.style={fill=#1},
+	bm inserter claw/.style={draw=bm-p-edge, line width=0.07\bmunit, line cap=round, line join=round},
+	bm inserter item/.style={fill=#1, rounded corners=0.02\bmunit},
+	bm inserter stripe/.style={fill=#1},
+	% the look of inserters: arrow, claw, plate or arm
+	bm inserters/.code={\pgfutil@ifundefined{bm@ins@#1}{\PackageError{beltmap}{Unknown inserter look `#1'}{The inserter looks are arrow, claw, plate and arm.}}{\edef\bm@ishape{#1}}},
+	% Pipes, drawn by beltmap.lua as paths through the middle of their tiles: an edge, the metal
+	% over it, the fluid's color down the middle, flanges where two pieces meet, caps where a pipe
+	% ends and where a pipe to ground goes down, and a dashed line under the ground between the
+	% two of a pair.  Their widths and the steel's colors come from the theme, and bm pipes picks
+	% the metal: steel, brass, or outline (the ground's color inside the edge).
+	bm pipe edge/.style={draw=bm-pipe-edge, line width=\bm@pipe@e\bmunit, line cap=round, line join=round},
+	bm pipe fill/.style={draw=bm-pipe-metal, line width=\bm@pipe@m\bmunit, line cap=round, line join=round},
+	bm pipe core/.style={draw=#1, line width=\bm@pipe@c\bmunit, line cap=round, line join=round},
+	bm pipe flange/.style={fill=bm-pipe-dark, draw=bm-pipe-edge, line width=0.035\bmunit, rounded corners=0.02\bmunit},
+	bm pipe cap/.style={fill=bm-pipe-metal, draw=bm-pipe-edge, line width=0.05\bmunit},
+	bm pipe hole/.style={fill=bm-pipe-dark, draw=bm-pipe-edge, line width=0.03\bmunit},
+	bm pipe under/.style={draw=bm-pipe-edge, line width=0.05\bmunit, dash pattern=on 0.1\bmunit off 0.08\bmunit},
+	bm pipe widths/.code n args={3}{\def\bm@pipe@e{#1}\def\bm@pipe@m{#2}\def\bm@pipe@c{#3}},
+	% the steel's edge, metal and dark parts, and a pump's lamp
+	bm pipe colors/.code n args={4}{\colorlet{bm-pipe-steel-edge}{#1}\colorlet{bm-pipe-steel}{#2}\colorlet{bm-pipe-steel-dark}{#3}\colorlet{bm-pipe-lamp}{#4}},
+	bm pipes/.code={\pgfkeysifdefined{/tikz/bm pipes #1/.@cmd}{\edef\bm@tmp{\noexpand\tikzset{bm pipes #1}}\bm@tmp}{\PackageError{beltmap}{Unknown pipe look `#1'}{The pipe looks are steel, brass and outline.}}},
+	bm pipes steel/.code={\colorlet{bm-pipe-edge}{bm-pipe-steel-edge}\colorlet{bm-pipe-metal}{bm-pipe-steel}\colorlet{bm-pipe-dark}{bm-pipe-steel-dark}},
+	bm pipes brass/.code={\colorlet{bm-pipe-edge}{bm-b-brass-edge}\colorlet{bm-pipe-metal}{bm-b-brass}\colorlet{bm-pipe-dark}{bm-b-brass-dark}},
+	bm pipes outline/.code={\colorlet{bm-pipe-edge}{bm-p-edge}\colorlet{bm-pipe-metal}{bm-p-base}\colorlet{bm-pipe-dark}{bm-p-edge}},
+	% A theme's looks for inserters and pipes, after its colors (bm pcolors): flat steel mixed
+	% from them, outlined pipes and arrows.  The industrial theme sets its own.
+	bm production looks/.style={bm pipe widths={0.3}{0.18}{0.08},
+		bm pipe colors={bm-p-edge!45!bm-p-fill}{bm-p-edge!20!bm-p-fill}{bm-p-edge!60!bm-p-fill}{bm-p-fill},
+		bm pipes=steel, bm inserters=arm, bm stack inserter={bm-i-stack-white!60!bm-p-edge}},
+	bm stack inserter/.code={\colorlet{bm-i-stack}{#1}},
 	bm pole/.style={fill=bm-p-pole},
 	bm pole mark/.style={fill=bm-p-base},
 	bm pole frame/.style={fill=bm-p-base, draw=bm-p-pole, line width=0.065\bmunit, rounded corners=0.16\bmunit},
@@ -276,7 +349,11 @@
 \definecolor{bm-b-red}{RGB}{192,52,40}
 \definecolor{bm-b-flesh}{RGB}{226,134,92}
 \definecolor{bm-b-bump}{RGB}{244,178,126}
-\def\bm@bcolors{am1,am2,am3,stone,brick,fire,flame,steel,slate,gold,glass,cream,band,drum,glow,dome,lilac,purple,hazard,rust,molten,em,copper,teal,ice,slime,moss,green,red,flesh,bump}
+\definecolor{bm-b-brass}{RGB}{156,146,104}
+\definecolor{bm-b-brass-dark}{RGB}{104,96,66}
+\definecolor{bm-b-brass-edge}{RGB}{52,48,34}
+\def\bm@bcolors{am1,am2,am3,stone,brick,fire,flame,steel,slate,gold,glass,cream,band,drum,glow,dome,lilac,purple,hazard,rust,molten,em,copper,teal,ice,slime,moss,green,red,flesh,bump,brass,brass-dark,brass-edge}
+\def\bm@igray#1,{\ifx\relax#1\else\colorlet{bm-i-#1}[gray]{bm-i-#1}\expandafter\bm@igray\fi}
 \def\bm@bgray#1,{\ifx\relax#1\else\colorlet{bm-b-#1}[gray]{bm-b-#1}\expandafter\bm@bgray\fi}
 \def\bm@building#1#2#3{%
 	\pgfmathsetmacro\bm@bw{#2/2-0.1}\pgfmathsetmacro\bm@bh{#3/2-0.1}%
@@ -284,16 +361,17 @@
 % the housing in a color; a fluid port at (#1,#2)
 \def\bm@bhouse#1{\path[bm machine, fill=#1] (-\bm@bw,-\bm@bh) rectangle (\bm@bw,\bm@bh);}
 \def\bm@bport#1#2{\path[fill=bm-p-edge, rounded corners=0.03\bmunit] (#1-0.16,#2-0.13) rectangle (#1+0.16,#2+0.13);}
-% an assembling machine: a frame in the tier's color #1, bolts, and #2 dots for the tier
+% an assembling machine: a frame in the tier's color #1, bolts, and #2 dots for the tier, in
+% the bolts' color
 \def\bm@bam#1#2{\bm@bhouse{#1!24!bm-p-fill}%
 	\path[draw=#1, line width=0.13\bmunit, rounded corners=0.08\bmunit] (-\bm@bw+0.2,-\bm@bh+0.2) rectangle (\bm@bw-0.2,\bm@bh-0.2);
 	\foreach \bm@x/\bm@y in {-1/-1,-1/1,1/-1} {\path[fill=bm-p-edge] (\bm@x*\bm@bw-\bm@x*0.42,\bm@y*\bm@bh-\bm@y*0.42) circle[radius=0.07];}
-	\foreach \bm@i in {1,...,#2} {\path[fill=#1!70!bm-p-edge] (\bm@bw-0.22-\bm@i*0.2,\bm@bh-0.42) circle[radius=0.08];}}
+	\foreach \bm@i in {1,...,#2} {\path[fill=bm-p-edge] (\bm@bw-0.22-\bm@i*0.2,\bm@bh-0.42) circle[radius=0.08];}}
 % the outline of a captive biter spawner: a nest of lumps
 \def\bm@bblob{(0,0) circle[radius=1.85] (1.35,1.3) circle[radius=0.82] (-1.3,1.4) circle[radius=0.78] (1.45,-1.3) circle[radius=0.78] (-1.4,-1.3) circle[radius=0.82] (0,1.8) circle[radius=0.58] (1.85,0) circle[radius=0.55] (-1.85,0.1) circle[radius=0.58] (0.1,-1.85) circle[radius=0.55]}
 \tikzset{
 	bm building/.pic={\bm@building#1},
-	bm gray buildings/.code={\expandafter\bm@bgray\bm@bcolors,\relax,},
+	bm gray buildings/.code={\expandafter\bm@bgray\bm@bcolors,\relax,\bm@igray burner,basic,long,fast,bulk,stack,other,\relax,},
 	bm building assembling-machine-1/.code={\bm@bam{bm-b-am1}{1}},
 	bm building assembling-machine-2/.code={\bm@bam{bm-b-am2}{2}},
 	bm building assembling-machine-3/.code={\bm@bam{bm-b-am3}{3}},
@@ -422,6 +500,14 @@
 		\path[fill=bm-p-edge] (0,1.3) +(0:0.34) -- +(60:0.34) -- +(120:0.34) -- +(180:0.34) -- +(240:0.34) -- +(300:0.34) -- cycle;
 		\path[fill=bm-b-red!55!black] (0,1.3) circle[radius=0.14];
 	},
+	% A pump, in the pipes' colors: a housing with a window, a lamp that points the way it pumps,
+	% and a bolt at each end.
+	bm building pump/.code={
+		\path[fill=bm-pipe-metal!65!bm-pipe-dark, draw=bm-pipe-edge, line width=0.05\bmunit, rounded corners=0.1\bmunit] (-\bm@bw+0.02,-\bm@bh) rectangle (\bm@bw-0.02,\bm@bh);
+		\path[fill=bm-pipe-edge, rounded corners=0.04\bmunit] (-0.24,-0.5) rectangle (0.24,0.5);
+		\path[fill=bm-pipe-lamp] (-0.15,-0.18) -- (0,0.24) -- (0.15,-0.18) -- cycle;
+		\foreach \bm@s in {-1,1} {\path[fill=bm-pipe-metal, draw=bm-pipe-edge, line width=0.03\bmunit] (0,\bm@s*0.72) circle[radius=0.09];}
+	},
 	% a nest of orange lumps, no housing
 	bm building captive-biter-spawner/.code={
 		\path[draw=bm-p-edge, line width=0.13\bmunit] \bm@bblob;
@@ -541,11 +627,12 @@
 		bm gcolors={bm-block}{white}{bm-block}{bm-bg},
 		bm gridink={bm-block!70},
 		bm pcolors={bm-bg}{bm-block}{bm-block}{bm-block!7!bm-bg}{bm-block!30!bm-bg}{bm-block}{bm-bg},
+		bm production looks,
 		bm tunnel lane/.style 2 args={bm half chevrons={##1}{##2}},
 	},
 }
-% The colors of production layouts outside any theme are the schematic theme's.
-\tikzset{bm pcolors={bm-bg}{bm-block}{bm-block}{bm-block!7!bm-bg}{bm-block!30!bm-bg}{bm-block}{bm-bg}}
+% The colors and looks of production layouts outside any theme are the schematic theme's.
+\tikzset{bm pcolors={bm-bg}{bm-block}{bm-block}{bm-block!7!bm-bg}{bm-block!30!bm-bg}{bm-block}{bm-bg}, bm production looks}
 
 % ---------------------------------------------------------------------- theme: dark
 % The schematic look on a dark ground: light blocks with dark marks, orange priorities.
@@ -579,6 +666,7 @@
 		bm gcolors={bm-dark-block}{bm-dark-bg}{bm-dark-ink}{bm-dark-bg},
 		bm gridink={bm-dark-block!70!bm-dark-bg},
 		bm pcolors={bm-dark-bg}{bm-dark-block}{bm-dark-ink}{bm-dark-block!9!bm-dark-bg}{bm-dark-block!32!bm-dark-bg}{bm-dark-block}{bm-dark-bg},
+		bm production looks,
 	},
 }
 
@@ -614,6 +702,7 @@
 		bm gcolors={white}{bm-ink}{bm-ink}{white},
 		bm gridink={bm-ink!60},
 		bm pcolors={white}{bm-ink}{bm-ink}{black!4}{black!22}{bm-ink}{white},
+		bm production looks,
 		bm tunnel lane/.style 2 args={bm side dashes={##1}{##2}},
 	},
 }
@@ -650,6 +739,10 @@
 		bm gcolors={black!12}{black}{black}{white},
 		bm gridink={black!60},
 		bm pcolors={white}{black}{black}{black!7}{black!35}{black}{white},
+		bm production looks,
+		% arrows and outlined pipes, which read in black and white
+		bm inserters=arrow,
+		bm pipes=outline,
 		bm gray buildings,
 		bm tunnel lane/.style 2 args={bm side dashes={##1}{##2}},
 	},
@@ -706,6 +799,12 @@
 		bm gcolors={bm-ind-steel}{bm-ind-edge}{bm-ind-ink}{bm-ind-floor},
 		bm gridink={bm-ind-ink!70!bm-ind-floor},
 		bm pcolors={bm-ind-steel-dark}{bm-ind-edge}{bm-ind-ink}{bm-ind-floor!70!bm-ind-steel-dark}{bm-ind-steel-dark}{bm-ind-steel}{bm-ind-track},
+		% inserters with an arm in their kind's color, steel pipes as wide as the belts' rails
+		bm inserters=arm,
+		bm pipe widths={0.46}{0.33}{0.13},
+		bm pipe colors={bm-ind-edge}{bm-ind-steel}{bm-ind-steel-dark}{bm-ind-lamp},
+		bm pipes=steel,
+		bm pipe under/.style={draw=bm-pipe-metal, line width=0.07\bmunit, dash pattern=on 0.12\bmunit off 0.1\bmunit, opacity=0.7},
 		bm tunnel lane/.style 2 args={bm side dashes={##1}{##2}},
 		% Production layouts: machines in steel housings like the splitters', with a rivet in each
 		% corner; other entities' boxes as dark panels; inserters and poles in steel with a dark edge.
@@ -721,6 +820,12 @@
 		bm inserter head/.style={fill=##1, draw=bm-ind-edge, line width=0.04\bmunit, line join=round},
 		bm inserter tail/.style={draw=bm-ind-steel, line width=0.08\bmunit, line cap=round, preaction={draw=bm-ind-edge, line width=0.15\bmunit, line cap=round}},
 		bm pole/.style={fill=bm-ind-steel, draw=bm-ind-edge, line width=0.04\bmunit},
+		bm inserter base/.style={fill=bm-ind-steel-dark, draw=bm-ind-edge, line width=0.04\bmunit},
+		bm inserter hub/.style={fill=bm-ind-steel, draw=bm-ind-edge, line width=0.04\bmunit},
+		bm inserter joint/.style={fill=##1, draw=bm-ind-edge, line width=0.03\bmunit},
+		bm inserter claw/.style={draw=##1!80!white, line width=0.05\bmunit, line cap=round, line join=round, preaction={draw=bm-ind-edge, line width=0.11\bmunit}},
+		bm inserter item/.style={fill=##1, draw=bm-ind-edge, line width=0.03\bmunit, rounded corners=0.02\bmunit},
+		bm inserter stripe/.style={fill=##1, draw=bm-ind-edge, line width=0.03\bmunit},
 		bm pole mark/.style={fill=bm-ind-edge},
 		bm pole frame/.style={fill=bm-ind-steel-dark, draw=bm-ind-edge, double=bm-ind-steel, line width=0.05\bmunit, double distance=0.04\bmunit, rounded corners=0.08\bmunit},
 	},
