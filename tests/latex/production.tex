@@ -1,5 +1,6 @@
-% Production layouts: the examples in every theme, the keys of production layouts, a repeating
-% layout turned by flow=, and machines read from a blueprint string.
+% Production layouts: the examples in every theme, the keys of production layouts, the looks of
+% inserters and pipes, a repeating layout turned by flow=, and machines read from a blueprint
+% string.
 % test: engine=lualatex
 % test: expect=ok
 % test: log-lacks=beltmap warning
@@ -11,12 +12,16 @@
 \begin{document}
 \foreach \th in {schematic, dark, transit, print, industrial} {%
 	\beltlayout[theme=\th, tile=3mm]{\examples/circuits.json}%
-	\beltlayout[theme=\th, tile=3mm]{\examples/smelting.json}\par
+	\beltlayout[theme=\th, tile=3mm]{\examples/smelting.json}%
+	\beltlayout[theme=\th, tile=3mm]{\examples/plastic.json}\par
 }
 \beltlayout[periods=3, legend=false, notes=false, grid=faint, tile=3mm]{\examples/smelting.json}
 \beltlayout[periods=1, flow=right, dimensions, tile=3mm]{\examples/smelting.json}
 \beltlayout[item colors={copper-cable=red!70!black, iron-plate=gray}, lanes, heads=false, tile=3mm]{\examples/circuits.json}
 \beltlayout[mix, tile=3mm]{\examples/circuits.json}
+\beltlayout[inserters=claw, pipes=brass, tile=3mm]{\examples/plastic.json}
+\beltlayout[theme=industrial, inserters=plate, pipes=outline, fluids=false, tile=3mm]{\examples/plastic.json}
+\beltlayout[theme=print, inserters=arm, pipes=steel, inserters=theme, tile=3mm]{\examples/plastic.json}
 \beltlayout[view=graph, tile=3mm]{\examples/circuits.json}
 
 \beltmapcaption

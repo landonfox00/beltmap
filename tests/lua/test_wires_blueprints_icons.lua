@@ -72,12 +72,25 @@ return {
 		for _, p in ipairs({ '/base/graphics/icons/widget-art.png', '/base/graphics/icons/bare.png', '/extra/graphics/icons/gizmo.png' }) do
 			T.write(dir .. p, T.png(120, 64))
 		end
+		-- a recipe that gives its icon after its ingredients, and a technology of the same name
+		T.write(dir .. '/base/prototypes/recipe.lua', 'data:extend({ { type = "recipe", name = "spin",\n' ..
+			'  ingredients = {{type = "item", name = "ore", amount = 10}},\n  results = {{type = "item", name = "dust", amount = 1}},\n' ..
+			'  icon = "__base__/graphics/icons/spin.png" } })\n')
+		T.write(dir .. '/base/prototypes/a-technology.lua', 'data:extend({ { type = "technology", name = "spin", icon = "__base__/graphics/technology/spin.png" },\n' ..
+			'  { type = "technology", name = "lonely", icon = "__base__/graphics/technology/lonely.png" } })\n')
+		T.mkdirs(dir .. '/base/graphics/technology')
+		for _, p in ipairs({ '/base/graphics/icons/spin.png', '/base/graphics/technology/spin.png', '/base/graphics/technology/lonely.png' }) do
+			T.write(dir .. p, T.png(120, 64))
+		end
 		T.write(dir .. '/base/prototypes/broken.lua', 'data:extend({ { type = "item", name = "broken", icon = "__base__/graphics/icons/broken.png" } })\n')
 		T.write(dir .. '/base/graphics/icons/broken.png', 'not a PNG at all')
 		bm.icon_opts = { data = dir }
 		T.ok((bm.icon_file('widget') or ''):find('/base/graphics/icons/widget%-art%.png$'), 'prototype icon path')
 		T.ok((bm.icon_file('gizmo') or ''):find('/extra/graphics/icons/gizmo%.png$'), 'a mod icon')
 		T.ok((bm.icon_file('bare') or ''):find('/base/graphics/icons/bare%.png$'), 'name.png fallback')
+		T.ok((bm.icon_file('spin') or ''):find('/base/graphics/icons/spin%.png$'), 'the recipe\'s icon: ' .. tostring(bm.icon_file('spin')))
+		T.eq(bm.icon_file('dust'), nil, 'a result takes no icon from its recipe')
+		T.eq(bm.icon_file('lonely'), nil, 'a technology\'s picture is not an icon')
 		local p, why = bm.icon_file('nothing-like-it')
 		T.ok(not p and why:find('no icon for nothing%-like%-it'), tostring(why))
 		T.eq(bm.icon_tex('gizmo', '1em'), '\\BeltmapIconImage{0 0 64.0000 64.0000}{1em}{' .. dir .. '/extra/graphics/icons/gizmo.png}',

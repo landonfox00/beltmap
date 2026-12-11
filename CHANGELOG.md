@@ -4,10 +4,14 @@
 
 Added:
 
-- Production layouts: crafting machines with their recipes and modules, beacons, inserters with the way they move items and their filter item, and electric poles, drawn with the belts. They are read from blueprint strings and from a new layout file, a JSON object with a list `"entities"`, which also takes the item on each belt lane, notes on machines, and `"repeat": {"rows": p}` for a layout that repeats downward.
+- Production layouts: crafting machines with their recipes and modules, beacons, inserters with the way they move items and their filter item, pipes, pipes to ground, pumps, and electric poles, drawn with the belts. They are read from blueprint strings and from a new layout file, a JSON object with a list `"entities"`, which also takes the item on each belt lane, notes on machines, and `"repeat": {"rows": p}` for a layout that repeats downward. A belt that crosses the edge of the layout runs one tile further, into an entry or exit line along that side, as in a belt layout.
+- Each crafting machine of the game and of Space Age is drawn after its look in the game, seen from above and turned the way it faces in the blueprint or the layout file (`"dir"`). A crusher or a recycler facing east or west lies on its side.
 - Keys `periods` (periods drawn of a repeating layout), `legend`, `notes`, and `item colors`. Each item keeps one color for the whole document.
-- `examples/circuits.json` and `examples/smelting.json`.
-- In the TikZ library, the pics `bm inserter` and `bm pole` and the styles `bm machine`, `bm beacon`, and `bm tunnel lane`.
+- `inserters=arrow|claw|plate|arm` and `pipes=steel|brass|outline` set the look of inserters and pipes; each theme picks its own. Every look but `arrow` shows each kind of inserter in its color in the game.
+- Pipes join as in the game: to the pipes beside them, to the open end of a pipe to ground or a pump, and to a machine's fluid connections. A dashed line joins the two pipes to ground of a pair. A layout file names a pipe's fluid (`"fluid"`), which the pieces joined to it take, and its color runs down the middle of the pipes; `fluids=false` leaves it out. The fluids of the game and of Space Age keep colors near their colors in the game.
+- `examples/circuits.json`, `examples/smelting.json`, and `examples/plastic.json`.
+- A beacon is drawn as an octagon whose ring and hub take its modules' colors in turn, over its supply area washed in its modules' colors blended. Where supply areas overlap, the color deepens.
+- In the TikZ library, the pics `bm inserter`, `bm pole`, and `bm building` (a pump among the buildings), the keys `bm inserters` and `bm pipes`, and the styles `bm machine`, `bm beacon`, `bm beacon ring`, `bm beacon hub`, `bm beacon light`, `bm beacon range`, and `bm tunnel lane`. The `industrial` theme draws machines in steel housings, and the `print` theme draws the buildings in grays.
 
 Fixed:
 

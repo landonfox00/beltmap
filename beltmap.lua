@@ -262,6 +262,10 @@ local function from_tile_rows(rows)
 	return L
 end
 
+-- Whether the way an entity faces matters to its picture: a machine's, a pipe to ground's or a
+-- pump's.
+local function has_facing(kind, sub) return kind == 'machine' or (kind == 'pipe' and sub ~= 'pipe') end
+
 -- A quarter turn counterclockwise, turns times.  The tile in column x, row y goes to column y,
 -- row w - 1 - x; a production layout's other entities, lane items and repeat turn with it.
 function M.rotate(L, turns)
@@ -281,6 +285,10 @@ function M.rotate(L, turns)
 				local u = copy(t)
 				u.x, u.y, u.w, u.h = t.y, L.w - t.x - t.w, t.h, t.w
 				if u.dir then u.dir = (u.dir + 1) % 4 end
+				if has_facing(u.kind, u.pipe) then
+					u.facing = ((u.facing or 0) + 3) % 4
+					if u.facing == 0 then u.facing = nil end
+				end
 				N.things[i] = u
 			end
 		end
@@ -357,23 +365,49 @@ M.blueprints_in = blueprints_in
 local KINDS = { { 'underground-belt', 'underground_belt' }, { 'transport-belt', 'belt' }, { 'splitter', 'splitter' } }
 
 -- The entities of production layouts besides belts: crafting machines, beacons, inserters and
--- electric poles, with their size in tiles (all square).  An inserter's reach is 2 for the
--- long-handed one.
+-- electric poles, with their size in tiles: a number for a square, { w, h } facing north
+-- otherwise.  An inserter's reach is 2 for the long-handed one.
 local MACHINE_SIZE = {
 	['assembling-machine-1'] = 3, ['assembling-machine-2'] = 3, ['assembling-machine-3'] = 3,
 	['stone-furnace'] = 2, ['steel-furnace'] = 2, ['electric-furnace'] = 3,
 	['chemical-plant'] = 3, ['centrifuge'] = 3, ['lab'] = 3, ['oil-refinery'] = 5, ['rocket-silo'] = 9,
 	['biochamber'] = 3, ['foundry'] = 5, ['electromagnetic-plant'] = 4, ['cryogenic-plant'] = 5,
+	['crusher'] = { 2, 3 }, ['recycler'] = { 2, 4 }, ['captive-biter-spawner'] = 5, ['biolab'] = 5,
 }
 local POLE_SIZE = { ['small-electric-pole'] = 1, ['medium-electric-pole'] = 1, ['big-electric-pole'] = 2, ['substation'] = 2 }
+-- Pipes: the plain pipe, the pipe to ground (one end of an underground pipe) and the pump, 1 by 2.
+local PIPE_KIND = { ['pipe'] = { 'pipe', 1, 1 }, ['pipe-to-ground'] = { 'underground', 1, 1 }, ['pump'] = { 'pump', 1, 2 } }
+-- The kind of an inserter, which picks its color.  Factorio 1.1's filter inserters became 2.0's
+-- fast and bulk inserters, and its stack inserter 2.0's bulk inserter (the blueprint reader sees
+-- to that one).
+local INSERTER_TIER = { ['burner-inserter'] = 'burner', ['inserter'] = 'basic', ['long-handed-inserter'] = 'long',
+	['fast-inserter'] = 'fast', ['filter-inserter'] = 'fast', ['bulk-inserter'] = 'bulk', ['stack-inserter'] = 'stack',
+	['stack-filter-inserter'] = 'bulk' }
+-- The fluid connections of the crafting machines that have them, facing north, as in the game's
+-- data: the tile inside the machine (from its center) and the side the connection leaves by.
+local PORTS = {
+	['assembling-machine-2'] = { { 0, -1, 'N' }, { 0, 1, 'S' } },
+	['assembling-machine-3'] = { { 0, -1, 'N' }, { 0, 1, 'S' } },
+	['chemical-plant'] = { { -1, -1, 'N' }, { 1, -1, 'N' }, { -1, 1, 'S' }, { 1, 1, 'S' } },
+	['oil-refinery'] = { { -1, 2, 'S' }, { 1, 2, 'S' }, { -2, -2, 'N' }, { 0, -2, 'N' }, { 2, -2, 'N' } },
+	['foundry'] = { { -1, 2, 'S' }, { 1, 2, 'S' }, { -1, -2, 'N' }, { 1, -2, 'N' } },
+	['electromagnetic-plant'] = { { -1.5, 0.5, 'W' }, { 1.5, -0.5, 'E' }, { 0.5, 1.5, 'S' }, { -0.5, -1.5, 'N' } },
+	['cryogenic-plant'] = { { -2, 2, 'S' }, { 0, 2, 'S' }, { 2, 2, 'S' }, { -2, -2, 'N' }, { 0, -2, 'N' }, { 2, -2, 'N' } },
+	['biochamber'] = { { -1, -1, 'N' }, { 1, -1, 'N' }, { 1, 1, 'S' }, { -1, 1, 'S' } },
+}
 
--- kind, size, reach of an entity name that is not a belt, or nil.
+-- kind, width, height (facing north), reach and pipe kind of an entity name that is not a belt,
+-- or nil.
 local function thing_kind(name)
-	if MACHINE_SIZE[name] then return 'machine', MACHINE_SIZE[name] end
-	if name == 'beacon' then return 'beacon', 3 end
-	if POLE_SIZE[name] then return 'pole', POLE_SIZE[name] end
+	local m = MACHINE_SIZE[name]
+	if type(m) == 'table' then return 'machine', m[1], m[2] end
+	if m then return 'machine', m, m end
+	if name == 'beacon' then return 'beacon', 3, 3 end
+	if POLE_SIZE[name] then return 'pole', POLE_SIZE[name], POLE_SIZE[name] end
+	local pk = PIPE_KIND[name]
+	if pk then return 'pipe', pk[2], pk[3], nil, pk[1] end
 	if name == 'inserter' or name:match('%-inserter$') then
-		return 'inserter', 1, name == 'long-handed-inserter' and 2 or 1
+		return 'inserter', 1, 1, name == 'long-handed-inserter' and 2 or 1
 	end
 	return nil
 end
@@ -452,12 +486,16 @@ function M.blueprint_layout(bp, numbering)
 			end
 		end
 		local raw = math.tointeger(e.direction or 0) or 0
-		local tk, size, reach = nil, nil, nil
-		if kind == nil then tk, size, reach = thing_kind(name) end
+		local tk, tw, th, reach, sub = nil, nil, nil, nil, nil
+		if kind == nil then tk, tw, th, reach, sub = thing_kind(name) end
 		if tk and type(e.position) == 'table' and (tk ~= 'inserter' or raw % step == 0) then
-			local t = { kind = tk, name = name, w = size, h = size, reach = reach,
-				x = math.floor(e.position.x - size / 2 + 0.5), y = math.floor(e.position.y - size / 2 + 0.5) }
+			-- a machine or a pump facing east or west lies on its side
+			local facing = has_facing(tk, sub) and (raw // step) % 4 or 0
+			if facing % 2 == 1 then tw, th = th, tw end
+			local t = { kind = tk, name = name, w = tw, h = th, reach = reach, facing = facing ~= 0 and facing or nil, pipe = sub,
+				x = math.floor(e.position.x - tw / 2 + 0.5), y = math.floor(e.position.y - th / 2 + 0.5) }
 			if tk == 'inserter' then
+				t.tier = (numbering == 8 and name == 'stack-inserter') and 'bulk' or INSERTER_TIER[name]
 				t.dir = (({ [0] = 1, 0, 3, 2 })[(raw // step) % 4] + 2) % 4
 				local f = inserter_filters(e)
 				if #f > 0 then t.filters = f end
@@ -513,13 +551,13 @@ end
 
 -- ------------------------------------------------------------------ production layout files
 -- A JSON object with a list "entities", each with the game's "name" and the column "x" and row
--- "y" of its top left tile (x to the right, y down); "dir" (N, E, S, W) is the way a belt runs or
--- an inserter moves items.  Optional: "size" [w, h], the layout's frame; "repeat" {"rows": p},
+-- "y" of its top left tile (x to the right, y down); "dir" (N, E, S, W) is the way a belt runs,
+-- the way an inserter moves items, or the way a machine, a pipe to ground or a pump faces.  Optional: "size" [w, h], the layout's frame; "repeat" {"rows": p},
 -- the layout repeats downward every p rows (rows are taken modulo p), and opts.periods periods
 -- (2 by default) are drawn.
 -- Belts and underground belts may name the item on each lane ("left", "right": as seen going the
 -- belt's way); machines take "recipe", "modules" and "note", beacons "modules" and "note",
--- inserters "filter" (a name or a list).  An entity beltmap does not know is drawn as a box when
+-- inserters "filter" (a name or a list), pipes, pipes to ground and pumps "fluid".  An entity beltmap does not know is drawn as a box when
 -- it has a "size", and left out otherwise.
 
 local COMPASS = { N = 1, E = 0, S = 3, W = 2, north = 1, east = 0, south = 3, west = 2 }
@@ -598,8 +636,15 @@ function M.entities_layout(obj, opts)
 				extend(x, y, 1 + across[1], 1 + across[2])
 			end
 		else
-			local tk, size, reach = thing_kind(name)
-			local w, h = size, size
+			local tk, w, h, reach, sub = thing_kind(name)
+			-- a machine, a pipe to ground or a pump faces "dir" (north when not given); facing east
+			-- or west it lies on its side
+			local facing
+			if has_facing(tk, sub) and d ~= nil then
+				facing = (1 - d) % 4
+				if facing % 2 == 1 then w, h = h, w end
+				if facing == 0 then facing = nil end
+			end
 			if type(e.size) == 'table' then
 				w = int(e.size[1], where(i, e) .. ': "size" is [width, height]')
 				h = int(e.size[2], where(i, e) .. ': "size" is [width, height]')
@@ -608,10 +653,12 @@ function M.entities_layout(obj, opts)
 			if not tk then
 				skipped[#skipped + 1] = name
 			else
-				local t = { kind = tk, name = name, x = x, y = y, w = w, h = h, reach = reach }
+				local t = { kind = tk, name = name, x = x, y = y, w = w, h = h, reach = reach, facing = facing, pipe = sub }
+				if tk == 'pipe' and type(e.fluid) == 'string' and e.fluid ~= '' then t.fluid = e.fluid end
 				if tk == 'inserter' then
 					if d == nil then fail(where(i, e) .. ' needs "dir", the way it moves items') end
 					t.dir = d
+					t.tier = INSERTER_TIER[name]
 					t.filters = item_list(e.filter)
 				end
 				if tk == 'machine' and type(e.recipe) == 'string' and e.recipe ~= '' then t.recipe = e.recipe end
@@ -1761,8 +1808,6 @@ function M.prepare(L, opts)
 	-- The industrial theme always shows the tier; elsewhere only when a tier is given or mixed.
 	if trim == nil or trim == 'auto' then trim = (opts.tier ~= nil) or #tiers_of(L) > 1 or opts.theme == 'industrial' end
 	local state = { L = L, tr = tr, opts = opts, trim = trim }
-	-- A production layout's belts end at machines, not at the edge of a balancer: no shaded ends.
-	if L.production and opts.ends == nil then opts.ends = false end
 	if opts.focus or opts.step then
 		opts.mix = (opts.mix == 'bands' or opts.mix == 'strict' or opts.mix == 'check') and opts.mix or 'blend'
 	end
@@ -1907,6 +1952,19 @@ function M.tikz(state)
 	-- the frame cover all of them (or the window of a repeating layout).
 	local prod = state.L.production and M.production_prep(state) or nil
 	local ext = prod and prod.extent
+	-- A production layout: the belts that cross its edge run one tile further out, into an entry
+	-- or exit line on that side, as in a balancer's picture.  The picture widens by that tile.
+	local inside = ext and { ext[1], ext[2], ext[3], ext[4] }
+	local docks, pad = nil, { [0] = 0, 0, 0, 0 }
+	if prod and opts.ends ~= false then
+		docks = M.production_docks(state.L, ext)
+		for _, d in pairs(docks) do
+			if d.inp then pad[d.inp] = 1 end
+			if d.out then pad[d.out] = 1 end
+		end
+		ext[1], ext[2], ext[3], ext[4] = ext[1] - pad[2], ext[2] - pad[1], ext[3] + pad[0], ext[4] + pad[3]
+	end
+	state.pad = pad
 	local function box(style, kind)
 		if ext then
 			return string.format('\\path[%s] (%s,%s) %s (%s,%s);', style, num(ext[1]), num(-ext[2]), kind, num(ext[3]), num(-ext[4]))
@@ -1919,7 +1977,12 @@ function M.tikz(state)
 	-- The inside of the layout: the tiles between the entry and exit lines, which the search
 	-- records count as its size.  Major lines, rulers and dimensions count from its corner.
 	local gx0, gx1, gy0, gy1 = 0, tr.w, 0, tr.h
-	if flow ~= nil then
+	-- the whole picture: the layout's frame, or a production layout's with its entry and exit lines
+	local fx0, fy0, fx1, fy1 = 0, 0, tr.w, tr.h
+	if ext then fx0, fy0, fx1, fy1 = ext[1], ext[2], ext[3], ext[4] end
+	if inside then
+		gx0, gy0, gx1, gy1 = inside[1], inside[2], inside[3], inside[4]
+	elseif flow ~= nil then
 		if flow % 2 == 0 then gx0, gx1 = 1, tr.w - 1 else gy0, gy1 = 1, tr.h - 1 end
 	end
 	local level = opts.grid_level or 'normal'
@@ -1927,7 +1990,7 @@ function M.tikz(state)
 	if opts.grid ~= false and level ~= 'strong' then
 		w(box(GRID_STYLE[level] or 'bm grid', 'grid[step=1]'))
 	end
-	if flow ~= nil and opts.ends ~= false then
+	if flow ~= nil and opts.ends ~= false and not prod then
 		for _, last in ipairs({ false, true }) do
 			if flow % 2 == 0 then
 				local x = ((flow == 0) == last) and (tr.w - 1) or 0
@@ -1938,6 +2001,18 @@ function M.tikz(state)
 			end
 		end
 	end
+	-- the entry and exit lines of a production layout, the length of their side
+	if docks then
+		local x0, y0, x1, y1 = inside[1], inside[2], inside[3], inside[4]
+		local strips = { [2] = { x0 - 1, ext[2], x0, ext[4] }, [0] = { x1, ext[2], x1 + 1, ext[4] },
+			[1] = { ext[1], y0 - 1, ext[3], y0 }, [3] = { ext[1], y1, ext[3], y1 + 1 } }
+		for d = 0, 3 do
+			if pad[d] == 1 then
+				local r = strips[d]
+				w(string.format('\\path[bm end] (%s,%s) rectangle (%s,%s);', num(r[1]), num(-r[2]), num(r[3]), num(-r[4])))
+			end
+		end
+	end
 	-- A strong grid goes over the entry and exit lines too, so every tile can be counted.
 	if opts.grid ~= false and level == 'strong' then
 		w(box('bm grid strong', 'grid[step=1]'))
@@ -1945,10 +2020,10 @@ function M.tikz(state)
 	local major = opts.grid_major
 	if major and major > 0 then
 		for x = gx0, gx1 do
-			if (x - gx0) % major == 0 then w(string.format('\\path[bm grid major] (%d,0) -- (%d,%d);', x, x, -tr.h)) end
+			if (x - gx0) % major == 0 then w(string.format('\\path[bm grid major] (%d,%d) -- (%d,%d);', x, -fy0, x, -fy1)) end
 		end
 		for y = gy0, gy1 do
-			if (y - gy0) % major == 0 then w(string.format('\\path[bm grid major] (0,%d) -- (%d,%d);', -y, tr.w, -y)) end
+			if (y - gy0) % major == 0 then w(string.format('\\path[bm grid major] (%d,%d) -- (%d,%d);', fx0, -y, fx1, -y)) end
 		end
 	end
 	if opts.grid ~= false or (flow ~= nil and opts.ends ~= false) then
@@ -1957,12 +2032,12 @@ function M.tikz(state)
 	-- Rulers: the columns of the inside numbered along the top, its rows down the left, every
 	-- opts.rulers-th tile and the first; pushed past the input labels when those are on the left.
 	local labels_left = (flow == 0 and (opts.labels or opts.inputs)) or (flow == 2 and (opts.labels or opts.outputs))
-	local left_x = labels_left and -1.25 or -0.3
+	local left_x = fx0 + (labels_left and -1.25 or -0.3)
 	if opts.rulers then
 		local r = opts.rulers
 		for x = gx0, gx1 - 1 do
 			local i = x - gx0 + 1
-			if i == 1 or i % r == 0 then w(string.format('\\node[bm ruler, anchor=south] at (%s,0.08) {%d};', num(x + 0.5), i)) end
+			if i == 1 or i % r == 0 then w(string.format('\\node[bm ruler, anchor=south] at (%s,%s) {%d};', num(x + 0.5), num(-fy0 + 0.08), i)) end
 		end
 		for y = gy0, gy1 - 1 do
 			local i = y - gy0 + 1
@@ -1971,7 +2046,7 @@ function M.tikz(state)
 	end
 	-- Dimensions: the size of the inside, below the layout and to its left.
 	if opts.dimensions then
-		local yb = -tr.h - ((flow == 3 and (opts.labels or opts.outputs)) and 1.2 or 0.45)
+		local yb = -fy1 - ((flow == 3 and (opts.labels or opts.outputs)) and 1.2 or 0.45)
 		w(string.format('\\draw[bm dim] (%d,%s) -- node[bm dim label, below] {%d tiles} (%d,%s);', gx0, num(yb), gx1 - gx0, gx1, num(yb)))
 		local xl = left_x - (opts.rulers and 0.55 or 0)
 		w(string.format('\\draw[bm dim] (%s,%d) -- node[bm dim label, above, sloped] {%d tiles} (%s,%d);', num(xl), -gy1, gy1 - gy0, num(xl), -gy0))
@@ -2084,6 +2159,7 @@ function M.tikz(state)
 			local sd = cell[seg.src.k].direction
 			put(at(seg.src, sd, 0.5 - MARGIN - UNDER))
 			put(at(seg.src, sd, 0.5))
+			if docks and docks[seg.src.k] and docks[seg.src.k].out then put(at(seg.src, sd, 1.5)) end
 		end
 		for j, c in ipairs(seg.tiles) do
 			local t = cell[c.k]
@@ -2095,29 +2171,34 @@ function M.tikz(state)
 				cur = { edge }
 				curp = net.piece_at[k][j]
 			end
+			-- a belt that crosses the edge of a production layout: one tile more, into the line
+			local dk = docks and docks[c.k] or {}
 			if t.type == 'belt' then
 				local i, o = t.input_direction, t.output_direction
-				put(at(c, i, -0.5))
-				if i ~= o then put(at(c, o, 0)) end
-				put(at(c, o, 0.5))
+				local pts = { at(c, i, -0.5) }
+				if dk.inp then table.insert(pts, 1, at(c, i, -1.5)) end
+				if i ~= o then pts[#pts + 1] = at(c, o, 0) end
+				pts[#pts + 1] = at(c, o, 0.5)
+				if dk.out then pts[#pts + 1] = at(c, o, 1.5) end
+				for _, p in ipairs(pts) do put(p) end
 				heads[#heads + 1] = { at(c, o, 0.25), o }
-				if lane_of then
-					lane_put(c, (i ~= o) and { at(c, i, -0.5), at(c, o, 0), at(c, o, 0.5) } or { at(c, i, -0.5), at(c, o, 0.5) })
-				end
+				if lane_of then lane_put(c, pts) end
 			else
 				local d = t.direction
 				if t.is_input then
-					put(at(c, d, -0.5))
-					put(at(c, d, -HOOD_MOUTH + UNDER))
+					local pts = { at(c, d, -0.5), at(c, d, -HOOD_MOUTH + UNDER) }
+					if dk.inp then table.insert(pts, 1, at(c, d, -1.5)) end
+					for _, p in ipairs(pts) do put(p) end
 					flush()
 					cur = {}
-					if lane_of then lane_put(c, { at(c, d, -0.5), at(c, d, -HOOD_MOUTH + UNDER) }, false, true) end
+					if lane_of then lane_put(c, pts, false, true) end
 				else
 					flush()
 					cur = {}
-					put(at(c, d, HOOD_MOUTH - UNDER))
-					put(at(c, d, 0.5))
-					if lane_of then lane_put(c, { at(c, d, HOOD_MOUTH - UNDER), at(c, d, 0.5) }, true) end
+					local pts = { at(c, d, HOOD_MOUTH - UNDER), at(c, d, 0.5) }
+					if dk.out then pts[#pts + 1] = at(c, d, 1.5) end
+					for _, p in ipairs(pts) do put(p) end
+					if lane_of then lane_put(c, pts, true) end
 				end
 			end
 		end
@@ -2760,7 +2841,7 @@ local function tex_options(L)
 	M.icon_opts = { data = topt('factoriodata'), off = (topt('icons') == 'false') }
 	o.icons = not M.icon_opts.off
 	o.ends, o.heads, o.lanes = bool('ends'), bool('heads'), bool('lanes')
-	o.legend, o.notes = bool('legend'), bool('notes')
+	o.legend, o.notes, o.fluids = bool('legend'), bool('notes'), bool('fluids')
 	o.item_colors = M.item_colors_opt(topt('itemcolors'))
 	local grid = topt('grid')
 	if grid == 'false' or grid == 'none' then
@@ -3290,14 +3371,19 @@ local function build_index(data)
 		if fh then
 			local text = fh:read('*a')
 			fh:close()
+			-- A prototype's text runs to the next name.  The name of an ingredient or a result
+			-- ({ name = ..., amount = ... }) does not end it: a recipe may give its icon after them.
 			local names = {}
-			for pos, nm in text:gmatch('()name%s*=%s*"([^"]+)"') do names[#names + 1] = { pos, nm } end
+			for pos, nm, after in text:gmatch('()name%s*=%s*"([^"]+)"%s*,?%s*()') do
+				if not text:find('^amount', after) then names[#names + 1] = { pos, nm } end
+			end
 			for i, nm in ipairs(names) do
 				if not idx[nm[2]] then
 					local stop = names[i + 1] and names[i + 1][1] or #text
 					local seg = text:sub(nm[1], stop)
 					local mod, path = seg:match('icon%s*=%s*"__([%w%-_]+)__/([^"]+%.png)"')
-					if mod then idx[nm[2]] = { mod, path } end
+					-- a technology's picture is not an item's icon
+					if mod and not path:find('graphics/technology/', 1, true) then idx[nm[2]] = { mod, path } end
 				end
 			end
 		end
@@ -3398,6 +3484,16 @@ end
 local ITEM_RGB = { { 0, 114, 178 }, { 213, 94, 0 }, { 0, 158, 115 }, { 204, 121, 167 }, { 230, 159, 0 },
 	{ 86, 180, 233 }, { 120, 90, 200 }, { 150, 150, 40 }, { 110, 110, 110 }, { 200, 60, 90 } }
 local ITEM_GRAY = { 40, 150, 95, 200, 65, 175, 120, 225, 30, 140 }
+-- The fluids of the game and of Space Age keep colors near their colors in the game, so that water
+-- is blue in every picture.
+local FLUID_RGB = { water = { 40, 120, 210 }, steam = { 165, 165, 170 }, ['crude-oil'] = { 60, 50, 45 },
+	['heavy-oil'] = { 180, 70, 20 }, ['light-oil'] = { 230, 160, 20 }, ['petroleum-gas'] = { 130, 60, 140 },
+	lubricant = { 80, 160, 60 }, ['sulfuric-acid'] = { 195, 195, 30 }, ['ammoniacal-solution'] = { 20, 80, 170 },
+	ammonia = { 40, 40, 190 }, fluorine = { 30, 160, 100 }, ['fluoroketone-cold'] = { 40, 170, 160 },
+	['fluoroketone-hot'] = { 150, 160, 60 }, ['holmium-solution'] = { 200, 110, 190 }, electrolyte = { 210, 20, 70 },
+	['lithium-brine'] = { 175, 190, 175 }, lava = { 240, 100, 25 }, ['molten-iron'] = { 40, 120, 220 },
+	['molten-copper'] = { 225, 130, 40 }, ['thruster-fuel'] = { 230, 150, 50 }, ['thruster-oxidizer'] = { 50, 150, 230 },
+	['fusion-plasma'] = { 60, 170, 240 } }
 local MODULE_RGB = { speed = { 40, 110, 215 }, productivity = { 220, 80, 40 }, efficiency = { 50, 160, 70 },
 	effectivity = { 50, 160, 70 }, quality = { 150, 85, 205 } }
 local POLE_KIND = { ['small-electric-pole'] = 'small', ['medium-electric-pole'] = 'medium', ['big-electric-pole'] = 'big', substation = 'substation' }
@@ -3503,6 +3599,34 @@ local function production_extent(L, tr)
 	return ext
 end
 
+-- The belt tiles of a production layout that cross the edge of the picture ext: key -> { inp =
+-- the side items come in across, out = the side they leave across }.  The edges across which a
+-- repeating layout goes on are not crossed; nor does an underground belt's tunnel or a splitter's
+-- input count, since no belt runs there to draw on.
+function M.production_docks(L, ext)
+	local skip = {}
+	local cut = L.period and L.period.cuts and L.period.cuts[1]
+	if cut then
+		if cut[2] == cut[4] then skip[1], skip[3] = true, true else skip[0], skip[2] = true, true end
+	end
+	local function at_edge(p, d)
+		if d == 0 then return p.x == ext[3] - 1 elseif d == 2 then return p.x == ext[1]
+		elseif d == 1 then return p.y == ext[2] else return p.y == ext[4] - 1 end
+	end
+	local out = {}
+	for k, t in pairs(L.cells) do
+		local under = t.type == 'underground_belt'
+		local din = t.type == 'belt' and t.input_direction or t.direction
+		local dout = out_dir(t)
+		local from = din and (din + 2) % 4
+		local d = {}
+		if dout and not (under and t.is_input) and not skip[dout] and at_edge(t.pos, dout) then d.out = dout end
+		if from and t.type ~= 'splitter' and not (under and not t.is_input) and not skip[from] and at_edge(t.pos, from) then d.inp = from end
+		if d.out or d.inp then out[k] = d end
+	end
+	return out
+end
+
 -- What M.tikz needs for a production layout: the extent of the picture, the color definitions,
 -- and the items and modules for the legend.
 function M.production_prep(state)
@@ -3520,6 +3644,7 @@ function M.production_prep(state)
 	local inserter_items = {}
 	for _, t in ipairs(things) do
 		if t.kind == 'machine' then use(t.recipe) end
+		if t.kind == 'pipe' and opts.fluids ~= false then use(t.fluid) end
 		if t.kind == 'inserter' then
 			local it = inserter_item(L, t, at_tile)
 			inserter_items[t] = it
@@ -3546,6 +3671,13 @@ function M.production_prep(state)
 		color[name] = 'bmx' .. s
 		if over[name] then
 			defs[#defs + 1] = string.format('\\colorlet{bmx%d}{%s}', s, over[name])
+		elseif FLUID_RGB[name] then
+			local c = FLUID_RGB[name]
+			if opts.theme == 'print' then
+				local g = math.floor(0.3 * c[1] + 0.59 * c[2] + 0.11 * c[3] + 0.5)
+				c = { g, g, g }
+			end
+			defs[#defs + 1] = string.format('\\definecolor{bmx%d}{RGB}{%d,%d,%d}', s, c[1], c[2], c[3])
 		else
 			local c = item_rgb(s, opts.theme)
 			defs[#defs + 1] = string.format('\\definecolor{bmx%d}{RGB}{%d,%d,%d}', s, c[1], c[2], c[3])
@@ -3585,10 +3717,249 @@ local function clip_scope(state, w)
 	return function() w('\\end{scope}') end
 end
 
--- Beacons, boxes and machines: under the belts.
+-- A beacon's supply area reaches this many tiles past its edge.
+local BEACON_REACH = 3
+
+-- The colors of a beacon's modules (the theme's beacon edge for an empty beacon), and the
+-- color of its supply area: its modules' colors blended, or nil for an empty beacon.
+local function beacon_colors(t, prod)
+	local cols, same = {}, true
+	for _, m in ipairs(t.modules or {}) do
+		cols[#cols + 1] = prod.mcolor[m]
+		same = same and cols[#cols] == cols[1]
+	end
+	if #cols == 0 then return { 'bm-p-beacon-edge' }, nil end
+	if same then return cols, cols[1] end
+	local blend = cols[1]
+	for k = 2, #cols do blend = string.format('%s!%d!%s', blend, math.floor(100 * (k - 1) / k + 0.5), cols[k]) end
+	return cols, blend
+end
+
+-- A beacon centered at (cx, cy) in TikZ's coordinates, side tiles wide: an octagon (a square
+-- with its corners cut), with a ring of eight pieces, one a side, and a hub of four quarters, in
+-- its modules' colors in turn.
+local function beacon_tex(w, cx, cy, side, cols)
+	local k = side / 3
+	local h = side / 2 - 0.1
+	local function P(x, y) return string.format('(%s,%s)', num(cx + x), num(cy + y)) end
+	local function octagon(r)
+		local c = 0.42 * r
+		return { { r, -r + c }, { r, r - c }, { r - c, r }, { -r + c, r }, { -r, r - c }, { -r, -r + c }, { -r + c, -r }, { r - c, -r } }
+	end
+	local body = {}
+	for _, q in ipairs(octagon(h)) do body[#body + 1] = P(q[1], q[2]) end
+	w(string.format('\\path[bm beacon] %s -- cycle;', table.concat(body, ' -- ')))
+	local v = octagon(0.62 * h)
+	for j = 1, 8 do
+		local a, b = v[j], v[j % 8 + 1]
+		local function at(t) return P(a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])) end
+		w(string.format('\\path[bm beacon ring=%s] %s -- %s;', cols[(j - 1) % #cols + 1], at(0.05), at(0.95)))
+	end
+	w(string.format('\\path[bm beacon hub] (%s,%s) circle[radius=%s];', num(cx), num(cy), num(0.36 * k)))
+	local r = 0.27 * k
+	for j = 0, 3 do
+		local a = 45 + 90 * j
+		w(string.format('\\path[bm beacon light=%s] (%s,%s) -- +(%d:%s) arc[start angle=%d, end angle=%d, radius=%s] -- cycle;',
+			cols[j % #cols + 1], num(cx), num(cy), a, num(r), a, a + 90, num(r)))
+	end
+end
+M.beacon_colors = beacon_colors
+
+-- ----------------------------------------------------------------- pipes
+-- The pieces of the pipes: a tile each, its sides that join another piece or a machine's fluid
+-- connection (arms), the pairs of pipes to ground, and the fluid of each piece, which a whole
+-- network takes from any piece that names one.
+local MAX_UNDER_PIPE = 10
+local function vec_index(dx, dy)
+	for i = 0, 3 do if VEC[i][1] == dx and VEC[i][2] == dy then return i end end
+end
+local function pipe_network(things)
+	local piece, ports = {}, {}
+	local function at(x, y) return x .. ',' .. y end
+	for _, t in ipairs(things) do
+		local f = t.facing or 0
+		local d = (1 - f) % 4
+		if t.kind == 'pipe' and t.pipe == 'pump' then
+			-- the front tile and the back tile, each open at its end
+			local cx, cy = t.x + t.w / 2, t.y + t.h / 2
+			local v = VEC[d]
+			for _, s in ipairs({ 1, -1 }) do
+				local x, y = math.floor(cx + s * v[1] * 0.5), math.floor(cy + s * v[2] * 0.5)
+				piece[at(x, y)] = { x = x, y = y, t = t, kind = 'pump', open = s == 1 and d or (d + 2) % 4 }
+			end
+		elseif t.kind == 'pipe' then
+			piece[at(t.x, t.y)] = { x = t.x, y = t.y, t = t, kind = t.pipe, open = t.pipe == 'underground' and d or nil }
+		elseif t.kind == 'machine' and PORTS[t.name] then
+			local cx, cy = t.x + t.w / 2, t.y + t.h / 2
+			for _, p in ipairs(PORTS[t.name]) do
+				local px, py = p[1], p[2]
+				local v = VEC[COMPASS[p[3]]]
+				local dx, dy = v[1], v[2]
+				for _ = 1, f do px, py, dx, dy = -py, px, -dy, dx end
+				local x, y = math.floor(cx + px + dx), math.floor(cy + py + dy)
+				local k = at(x, y)
+				ports[k] = ports[k] or {}
+				ports[k][vec_index(-dx, -dy)] = true
+			end
+		end
+	end
+	-- the arms of each piece; a pipe joins a piece that has an arm toward it, and a machine's
+	-- fluid connection
+	for k, pc in pairs(piece) do
+		pc.arms = {}
+		if pc.kind == 'pipe' then
+			for d = 0, 3 do
+				local u = piece[at(pc.x + VEC[d][1], pc.y + VEC[d][2])]
+				if (u and (u.kind == 'pipe' or u.open == (d + 2) % 4)) or (ports[k] and ports[k][d]) then pc.arms[#pc.arms + 1] = d end
+			end
+		else
+			pc.arms[1] = pc.open
+		end
+	end
+	-- networks
+	local parent = {}
+	local function find(k)
+		while parent[k] and parent[k] ~= k do k = parent[k] end
+		return k
+	end
+	local function union(a, b)
+		local ra, rb = find(a), find(b)
+		if ra ~= rb then if ra < rb then parent[rb] = ra else parent[ra] = rb end end
+	end
+	local keys = {}
+	for k in pairs(piece) do keys[#keys + 1] = k; parent[k] = k end
+	table.sort(keys)
+	for _, k in ipairs(keys) do
+		local pc = piece[k]
+		for _, d in ipairs(pc.arms) do
+			local uk = at(pc.x + VEC[d][1], pc.y + VEC[d][2])
+			local u = piece[uk]
+			if u then
+				for _, e in ipairs(u.arms) do if e == (d + 2) % 4 then union(k, uk) end end
+			end
+		end
+	end
+	-- a pump's two tiles, and pairs of pipes to ground: each looks back along its tunnel for the
+	-- nearest that faces it, and two that find each other are a pair, so a pipe to ground has at
+	-- most one partner
+	local pairs_, nearest = {}, {}
+	for _, k in ipairs(keys) do
+		local pc = piece[k]
+		if pc.kind == 'pump' then
+			for _, k2 in ipairs(keys) do if k2 ~= k and piece[k2].t == pc.t then union(k, k2) end end
+		elseif pc.kind == 'underground' then
+			local back = (pc.open + 2) % 4
+			for n = 1, MAX_UNDER_PIPE do
+				local uk = at(pc.x + VEC[back][1] * n, pc.y + VEC[back][2] * n)
+				local u = piece[uk]
+				if u and u.kind == 'underground' and u.open == back then
+					nearest[k] = uk
+					break
+				end
+			end
+		end
+	end
+	for _, k in ipairs(keys) do
+		local uk = nearest[k]
+		if uk and nearest[uk] == k and k < uk then
+			pairs_[#pairs_ + 1] = { piece[k], piece[uk] }
+			union(k, uk)
+		end
+	end
+	local fluid = {}
+	for _, k in ipairs(keys) do
+		local r = find(k)
+		if piece[k].t.fluid and not fluid[r] then fluid[r] = piece[k].t.fluid end
+	end
+	for _, k in ipairs(keys) do piece[k].fluid = fluid[find(k)] end
+	return piece, keys, pairs_
+end
+M.pipe_network = pipe_network
+
+-- The lines under the ground between pipes to ground: under everything.
+local function pipes_under(state, w)
+	local _, _, pairs_ = pipe_network(state.L.things or {})
+	for _, pr in ipairs(pairs_) do
+		w(string.format('\\path[bm pipe under] (%s,%s) -- (%s,%s);', num(pr[1].x + 0.5), num(-(pr[1].y + 0.5)), num(pr[2].x + 0.5), num(-(pr[2].y + 0.5))))
+	end
+end
+
+-- The pipes: over the machines, so that a flange shows where a pipe meets one.
+local function pipes_over(state, prod, w)
+	local piece, keys = pipe_network(state.L.things or {})
+	if #keys == 0 then return end
+	local function P(x, y) return string.format('(%s,%s)', num(x), num(-y)) end
+	local segs, by_color, flanges, ends, domes, holes, done = {}, {}, {}, {}, {}, {}, {}
+	for _, k in ipairs(keys) do
+		local pc = piece[k]
+		local cx, cy = pc.x + 0.5, pc.y + 0.5
+		local function arm_end(d) return P(cx + VEC[d][1] * 0.5, cy + VEC[d][2] * 0.5) end
+		local a = pc.arms
+		local seg
+		if #a == 0 then
+			seg = { P(cx, cy) .. ' -- ' .. P(cx, cy) }
+		elseif #a == 2 then
+			seg = { arm_end(a[1]) .. ' -- ' .. P(cx, cy) .. ' -- ' .. arm_end(a[2]) }
+		else
+			seg = {}
+			for _, d in ipairs(a) do seg[#seg + 1] = P(cx, cy) .. ' -- ' .. arm_end(d) end
+		end
+		for _, sg in ipairs(seg) do
+			segs[#segs + 1] = sg
+			local col = pc.fluid and state.opts.fluids ~= false and prod.color[pc.fluid]
+			if col then
+				by_color[col] = by_color[col] or {}
+				table.insert(by_color[col], sg)
+			end
+		end
+		-- a flange at the end of each arm, once a boundary
+		for _, d in ipairs(a) do
+			local bx, by = cx + VEC[d][1] * 0.5, cy + VEC[d][2] * 0.5
+			local bk = num(bx) .. ',' .. num(by)
+			if not done[bk] then
+				done[bk] = true
+				if VEC[d][1] ~= 0 then
+					flanges[#flanges + 1] = rect(bx - 0.06, by - 0.27, bx + 0.06, by + 0.27)
+				else
+					flanges[#flanges + 1] = rect(bx - 0.27, by - 0.06, bx + 0.27, by + 0.06)
+				end
+			end
+		end
+		if pc.kind == 'pipe' and #a <= 1 then ends[#ends + 1] = P(cx, cy) .. ' circle[radius=0.2]' end
+		if pc.kind == 'underground' then
+			domes[#domes + 1] = P(cx, cy) .. ' circle[radius=0.3]'
+			holes[#holes + 1] = P(cx, cy) .. ' circle[radius=0.14]'
+		end
+	end
+	w('\\path[bm pipe edge] ' .. table.concat(segs, ' ') .. ';')
+	w('\\path[bm pipe fill] ' .. table.concat(segs, ' ') .. ';')
+	local cols = {}
+	for c in pairs(by_color) do cols[#cols + 1] = c end
+	table.sort(cols)
+	for _, c in ipairs(cols) do w(string.format('\\path[bm pipe core=%s] %s;', c, table.concat(by_color[c], ' '))) end
+	if #flanges > 0 then w('\\path[bm pipe flange] ' .. table.concat(flanges, ' ') .. ';') end
+	if #ends > 0 then w('\\path[bm pipe cap] ' .. table.concat(ends, ' ') .. ';') end
+	if #domes > 0 then
+		w('\\path[bm pipe cap] ' .. table.concat(domes, ' ') .. ';')
+		w('\\path[bm pipe hole] ' .. table.concat(holes, ' ') .. ';')
+	end
+	-- pumps, drawn facing north and turned
+	for _, t in ipairs(state.L.things or {}) do
+		if t.kind == 'pipe' and t.pipe == 'pump' then
+			local f = t.facing or 0
+			local bw, bh = t.w, t.h
+			if f % 2 == 1 then bw, bh = t.h, t.w end
+			w(string.format('\\pic%s at (%s,%s) {bm building={pump}{%s}{%s}};', f ~= 0 and string.format('[rotate=%d]', -90 * f) or '',
+				num(t.x + t.w / 2), num(-(t.y + t.h / 2)), num(bw), num(bh)))
+		end
+	end
+end
+
+-- Beacons, boxes, machines and pipes: under the belts.
 function M.production_under(state, prod, w)
 	local opts = state.opts
 	local close = clip_scope(state, w)
+	pipes_under(state, w)
 	local ORDER = { beacon = 1, box = 2, machine = 3 }
 	local list = {}
 	for _, t in ipairs(state.L.things or {}) do
@@ -3610,24 +3981,44 @@ function M.production_under(state, prod, w)
 			x = x + s + gap
 		end
 	end
+	-- each beacon's supply area, in its modules' colors blended, under everything and inside the
+	-- layout; where areas overlap the color deepens
+	local inner = production_extent(state.L, state.tr)
+	local wash = {}
+	for _, t in ipairs(list) do
+		local blend
+		if t.kind == 'beacon' then blend = select(2, beacon_colors(t, prod)) end
+		if blend then
+			local r = BEACON_REACH
+			wash[#wash + 1] = string.format('\\path[bm beacon range=%s] %s;', blend, rect(t.x - r, t.y - r, t.x + t.w + r, t.y + t.h + r))
+		end
+	end
+	if #wash > 0 then
+		w('\\begin{scope}')
+		w(string.format('\\clip %s;', rect(inner[1], inner[2], inner[3], inner[4])))
+		for _, l in ipairs(wash) do w(l) end
+		w('\\end{scope}')
+	end
 	for _, t in ipairs(list) do
 		local cx, cy, side = t.x + t.w / 2, t.y + t.h / 2, math.min(t.w, t.h)
 		if t.kind == 'beacon' then
-			w(string.format('\\path[bm beacon] %s;', rect(t.x + 0.1, t.y + 0.1, t.x + t.w - 0.1, t.y + t.h - 0.1)))
-			w(string.format('\\path[bm beacon mark] (%s,%s) circle[radius=%s];', num(cx), num(-cy), num(side * 0.16)))
-			modules(t, 0.3, t.y + t.h - 0.38)
+			beacon_tex(w, cx, -cy, side, (beacon_colors(t, prod)))
 		elseif t.kind == 'box' then
 			w(string.format('\\path[bm box] %s;', rect(t.x + 0.1, t.y + 0.1, t.x + t.w - 0.1, t.y + t.h - 0.1)))
 			w(string.format('\\node[bm note, align=center] at (%s,%s) {%s};', num(cx), num(-cy), pretty(t.name)))
 		else
-			local style = t.name:find('furnace', 1, true) and 'bm machine, bm furnace' or 'bm machine'
-			w(string.format('\\path[%s] %s;', style, rect(t.x + 0.08, t.y + 0.08, t.x + t.w - 0.08, t.y + t.h - 0.08)))
+			-- the building, drawn facing north and turned the way it faces
+			local f = t.facing or 0
+			local bw, bh = t.w, t.h
+			if f % 2 == 1 then bw, bh = t.h, t.w end
+			w(string.format('\\pic%s at (%s,%s) {bm building={%s}{%s}{%s}};', f ~= 0 and string.format('[rotate=%d]', -90 * f) or '',
+				num(cx), num(-cy), t.name, num(bw), num(bh)))
 			if t.recipe then
-				local p = side * 0.42
+				local p = math.min(side * 0.42, 1.5)
 				local col = prod.color[t.recipe]
 				local mark, icon = plate_mark(state, t.recipe, num(p * 0.86) .. '\\bmunit')
 				if icon then
-					w(string.format('\\path[bm plate={%s!30!bm-p-fill}, draw=%s, line width=0.06\\bmunit] %s;', col, col, rect(cx - p / 2, cy - p / 2, cx + p / 2, cy + p / 2)))
+					w(string.format('\\path[bm plate={%s!22!bm-p-base}] %s;', col, rect(cx - p / 2, cy - p / 2, cx + p / 2, cy + p / 2)))
 					w(string.format('\\node[bm plate icon] at (%s,%s) {%s};', num(cx), num(-cy), mark))
 				else
 					w(string.format('\\path[bm plate=%s] %s;', col, rect(cx - p / 2, cy - p / 2, cx + p / 2, cy + p / 2)))
@@ -3645,6 +4036,7 @@ function M.production_under(state, prod, w)
 			end
 		end
 	end
+	pipes_over(state, prod, w)
 	close()
 end
 
@@ -3662,6 +4054,7 @@ function M.production_over(state, prod, w)
 			local it = prod.inserter_item[t]
 			if it then o[#o + 1] = 'item=' .. prod.color[it] end
 			if (t.reach or 1) > 1 then o[#o + 1] = 'long' end
+			o[#o + 1] = 'tier=' .. (t.tier or 'other')
 			w(string.format('\\pic at (%s,%s) {bm inserter={%s}};', num(t.x + 0.5), num(-(t.y + 0.5)), table.concat(o, ', ')))
 		end
 	end
@@ -3677,10 +4070,12 @@ function M.production_period(state, w)
 		w(string.format('\\path[bm period] (%s,%s) -- (%s,%s);', num(c[1]), num(-c[2]), num(c[3]), num(-c[4])))
 	end
 	local s = per.side
+	local pad = state.pad or {}
+	local gap = 0.7 + ((s[1] > 0 and pad[0]) or (s[1] < 0 and pad[2]) or (s[2] > 0 and pad[3]) or (s[2] < 0 and pad[1]) or 0)
 	local function far(c)
 		local a, b = { c[1], c[2] }, { c[3], c[4] }
 		if a[1] * s[1] + a[2] * s[2] < b[1] * s[1] + b[2] * s[2] then a = b end
-		return { a[1] + 0.7 * s[1], a[2] + 0.7 * s[2] }
+		return { a[1] + gap * s[1], a[2] + gap * s[2] }
 	end
 	local A, B = far(per.cuts[1]), far(per.cuts[2])
 	local rows = per.cuts[1][2] == per.cuts[1][4]
@@ -3718,10 +4113,11 @@ end
 
 -- The entities of one period (or of the whole layout), counted by kind, and the recipes made.
 local function production_counts(L)
-	local n, recipes, order = { machine = 0, beacon = 0, inserter = 0, pole = 0, box = 0 }, {}, {}
+	local n, recipes, order = { machine = 0, beacon = 0, inserter = 0, pole = 0, box = 0, pipe = 0, underground = 0, pump = 0 }, {}, {}
 	for _, t in ipairs(L.things or {}) do
 		if not t.copy or t.copy == 0 then
-			n[t.kind] = n[t.kind] + 1
+			local key = t.kind == 'pipe' and t.pipe or t.kind
+			n[key] = n[key] + 1
 			if t.kind == 'machine' and t.recipe then
 				if not recipes[t.recipe] then order[#order + 1] = t.recipe end
 				recipes[t.recipe] = (recipes[t.recipe] or 0) + 1
@@ -3771,6 +4167,9 @@ function M.production_describe(state)
 	if n.beacon > 0 then list[#list + 1] = count(n.beacon, 'beacon', 'beacons') end
 	if n.inserter > 0 then list[#list + 1] = count(n.inserter, 'inserter', 'inserters') end
 	if n.pole > 0 then list[#list + 1] = count(n.pole, 'electric pole', 'electric poles') end
+	if n.pipe > 0 then list[#list + 1] = count(n.pipe, 'pipe', 'pipes') end
+	if n.underground > 0 then list[#list + 1] = count(n.underground, 'pipe to ground', 'pipes to ground') end
+	if n.pump > 0 then list[#list + 1] = count(n.pump, 'pump', 'pumps') end
 	if n.box > 0 then list[#list + 1] = count(n.box, 'other entity', 'other entities') end
 	local cells = 0
 	for _, t in pairs(L.cells) do

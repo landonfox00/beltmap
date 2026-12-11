@@ -63,8 +63,8 @@
 			{
 				\setlength \fboxsep { 1pt }
 				\str_if_eq:nnTF {#2} { icon }
-					{ \fcolorbox {#1} { #1!30!bm-p-fill } { \makebox [ 1.3em ] { \strut #3 } } }
-					{ \fcolorbox { bm-p-edge } {#1} { \makebox [ 1.7em ] { \strut \BeltmapInk {#1} { \bfseries \scriptsize #3 } } } }
+					{ \colorbox { #1!22!bm-p-base } { \makebox [ 1.3em ] { \strut #3 } } }
+					{ \colorbox {#1} { \makebox [ 1.7em ] { \strut \BeltmapInk {#1} { \bfseries \scriptsize #3 } } } }
 				\nobreak \, #4
 			}
 	}
@@ -73,7 +73,7 @@
 		\mbox
 			{
 				\setlength \fboxsep { 0pt }
-				\raisebox { 0.1em } { \fcolorbox { bm-p-edge } {#1} { \rule { 0pt } { 0.6em } \rule { 0.6em } { 0pt } } }
+				\raisebox { 0.1em } { \textcolor {#1} { \rule { 0.6em } { 0.6em } } }
 				\nobreak \, #2
 			}
 	}
@@ -138,6 +138,10 @@
 \tl_new:N \l__beltmap_notes_tl
 \tl_new:N \l__beltmap_periods_tl
 \tl_new:N \l__beltmap_itemcolors_tl
+\tl_new:N \l__beltmap_fluids_tl
+\tl_new:N \l__beltmap_inserters_tl
+\tl_new:N \l__beltmap_pipes_tl
+\tl_new:N \l__beltmap_looks_tl
 
 % A key taking true or false, stored as text for beltmap.lua to read.
 \cs_new_protected:Npn \__beltmap_bool_key:n #1
@@ -148,7 +152,7 @@
 				#1 .default:n = true ,
 			}
 	}
-\clist_map_function:nN { ends , heads , lanes , labels , openends , throughput , blocked , marks , demand , numbers , dimensions , cache , legend , notes } \__beltmap_bool_key:n
+\clist_map_function:nN { ends , heads , lanes , labels , openends , throughput , blocked , marks , demand , numbers , dimensions , cache , legend , notes , fluids } \__beltmap_bool_key:n
 % grid: true (normal), false (none), faint, or strong; grid major=n, rulers=n, dimensions.
 \keys_define:nn { beltmap }
 	{
@@ -217,6 +221,11 @@
 		% production layouts: periods of a repeating layout drawn; a color for an item by name
 		periods .tl_set:N = \l__beltmap_periods_tl ,
 		item~colors .tl_set:N = \l__beltmap_itemcolors_tl ,
+		% the look of inserters and of pipes; the theme's when not given
+		inserters .choices:nn = { arrow , claw , plate , arm } { \tl_set_eq:NN \l__beltmap_inserters_tl \l_keys_choice_tl } ,
+		inserters / theme .code:n = { \tl_clear:N \l__beltmap_inserters_tl } ,
+		pipes .choices:nn = { steel , brass , outline } { \tl_set_eq:NN \l__beltmap_pipes_tl \l_keys_choice_tl } ,
+		pipes / theme .code:n = { \tl_clear:N \l__beltmap_pipes_tl } ,
 	}
 \ProcessKeyOptions [ beltmap ]
 
@@ -229,6 +238,9 @@
 	{
 		\lua_now:e {#1}
 		\tl_if_empty:NT \l__beltmap_alt_tl { \tl_set_eq:NN \l__beltmap_alt_tl \l__beltmap_auto_alt_tl }
+		\tl_clear:N \l__beltmap_looks_tl
+		\tl_if_empty:NF \l__beltmap_inserters_tl { \tl_put_right:Ne \l__beltmap_looks_tl { bm~inserters = \l__beltmap_inserters_tl , } }
+		\tl_if_empty:NF \l__beltmap_pipes_tl { \tl_put_right:Ne \l__beltmap_looks_tl { bm~pipes = \l__beltmap_pipes_tl , } }
 		\cs_if_exist:cTF { pgfk@/tikz/alt/.@cmd }
 			{ \tl_set:Ne \l__beltmap_altkey_tl { alt = { \exp_not:V \l__beltmap_alt_tl } , } }
 			{ \tl_clear:N \l__beltmap_altkey_tl }
@@ -238,6 +250,7 @@
 					[
 						bm~tile = \l__beltmap_tile_tl ,
 						bm~theme = \l__beltmap_theme_tl ,
+						\exp_not:V \l__beltmap_looks_tl
 						\exp_not:V \l__beltmap_altkey_tl
 						\exp_not:V \l__beltmap_tikz_tl
 					]
