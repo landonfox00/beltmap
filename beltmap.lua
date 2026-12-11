@@ -3665,26 +3665,25 @@ local function beacon_colors(t, prod)
 	return cols, blend
 end
 
--- A beacon centered at (cx, cy) in TikZ's coordinates, side tiles wide: a diamond, with a ring
--- of eight pieces and a hub of four quarters in its modules' colors in turn.
+-- A beacon centered at (cx, cy) in TikZ's coordinates, side tiles wide: an octagon (a square
+-- with its corners cut), with a ring of eight pieces, one a side, and a hub of four quarters, in
+-- its modules' colors in turn.
 local function beacon_tex(w, cx, cy, side, cols)
 	local k = side / 3
-	local h = side / 2 - 0.06
-	local g = 0.64 * h
-	w(string.format('\\path[bm beacon] (%s,%s) -- (%s,%s) -- (%s,%s) -- (%s,%s) -- cycle;',
-		num(cx + h), num(cy), num(cx), num(cy + h), num(cx - h), num(cy), num(cx), num(cy - h)))
-	local function on(a)
-		local c, s = math.cos(math.rad(a)), math.sin(math.rad(a))
-		local d = math.abs(c) + math.abs(s)
-		return g * c / d, g * s / d
+	local h = side / 2 - 0.1
+	local function P(x, y) return string.format('(%s,%s)', num(cx + x), num(cy + y)) end
+	local function octagon(r)
+		local c = 0.42 * r
+		return { { r, -r + c }, { r, r - c }, { r - c, r }, { -r + c, r }, { -r, r - c }, { -r, -r + c }, { -r + c, -r }, { r - c, -r } }
 	end
-	for j = 0, 7 do
-		local ax, ay = on(45 * j)
-		local bx, by = on(45 * (j + 1))
-		local function mix(t) return num(cx + ax + t * (bx - ax)), num(cy + ay + t * (by - ay)) end
-		local x0, y0 = mix(0.03)
-		local x1, y1 = mix(0.97)
-		w(string.format('\\path[bm beacon ring=%s] (%s,%s) -- (%s,%s);', cols[j % #cols + 1], x0, y0, x1, y1))
+	local body = {}
+	for _, q in ipairs(octagon(h)) do body[#body + 1] = P(q[1], q[2]) end
+	w(string.format('\\path[bm beacon] %s -- cycle;', table.concat(body, ' -- ')))
+	local v = octagon(0.62 * h)
+	for j = 1, 8 do
+		local a, b = v[j], v[j % 8 + 1]
+		local function at(t) return P(a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])) end
+		w(string.format('\\path[bm beacon ring=%s] %s -- %s;', cols[(j - 1) % #cols + 1], at(0.05), at(0.95)))
 	end
 	w(string.format('\\path[bm beacon hub] (%s,%s) circle[radius=%s];', num(cx), num(cy), num(0.36 * k)))
 	local r = 0.27 * k

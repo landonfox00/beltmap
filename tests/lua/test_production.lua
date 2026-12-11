@@ -307,7 +307,7 @@ return {
 		local s = picture(L, { ends = false })
 		T.ok(has(s, '\\path[bm frame] (0,0) rectangle (3,-5);'), s:match('\\path%[bm frame%][^\n]*') or 'no frame')
 	end },
-	{ 'picture: a beacon is a diamond with its modules in turn, its supply area washed', function()
+	{ 'picture: a beacon is an octagon with its modules in turn, its supply area washed', function()
 		local s = picture(layout([[{"entities": [
 			{"name": "beacon", "x": 0, "y": 0, "modules": ["speed-module", "efficiency-module"]},
 			{"name": "beacon", "x": 3, "y": 0, "modules": ["speed-module", "speed-module"]},
