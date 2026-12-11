@@ -383,6 +383,9 @@ local PIPE_KIND = { ['pipe'] = { 'pipe', 1, 1 }, ['pipe-to-ground'] = { 'undergr
 local INSERTER_TIER = { ['burner-inserter'] = 'burner', ['inserter'] = 'basic', ['long-handed-inserter'] = 'long',
 	['fast-inserter'] = 'fast', ['filter-inserter'] = 'fast', ['bulk-inserter'] = 'bulk', ['stack-inserter'] = 'stack',
 	['stack-filter-inserter'] = 'bulk' }
+-- The kinds in the legend, in the game's order.
+local INSERTER_KINDS = { { 'burner', 'burner inserter' }, { 'basic', 'inserter' }, { 'long', 'long-handed inserter' },
+	{ 'fast', 'fast inserter' }, { 'bulk', 'bulk inserter' }, { 'stack', 'stack inserter' }, { 'other', 'other inserter' } }
 -- The fluid connections of the crafting machines that have them, facing north, as in the game's
 -- data: the tile inside the machine (from its center) and the side the connection leaves by.
 local PORTS = {
@@ -2842,6 +2845,7 @@ local function tex_options(L)
 	o.icons = not M.icon_opts.off
 	o.ends, o.heads, o.lanes = bool('ends'), bool('heads'), bool('lanes')
 	o.legend, o.notes, o.fluids = bool('legend'), bool('notes'), bool('fluids')
+	o.inserters = topt('inserters')
 	o.item_colors = M.item_colors_opt(topt('itemcolors'))
 	local grid = topt('grid')
 	if grid == 'false' or grid == 'none' then
@@ -4095,7 +4099,6 @@ end
 -- The legend under the picture: each item with its plate, then each module.
 function M.production_legend(state, prod, w)
 	if state.opts.legend == false then return end
-	if #prod.items == 0 and #prod.modules == 0 then return end
 	local ext = prod.extent
 	local parts = {}
 	for _, name in ipairs(prod.items) do
@@ -4105,6 +4108,17 @@ function M.production_legend(state, prod, w)
 	for _, m in ipairs(prod.modules) do
 		parts[#parts + 1] = string.format('\\BeltmapLegendModule{%s}{%s}', prod.mcolor[m], pretty(m))
 	end
+	-- the kinds of inserter, in every look that shows them by color: the key's look, or the theme's
+	if (state.opts.inserters or (state.opts.theme == 'print' and 'arrow' or 'arm')) ~= 'arrow' then
+		local seen = {}
+		for _, t in ipairs(state.L.things or {}) do
+			if t.kind == 'inserter' then seen[t.tier or 'other'] = true end
+		end
+		for _, k in ipairs(INSERTER_KINDS) do
+			if seen[k[1]] then parts[#parts + 1] = string.format('\\BeltmapLegendInserter{bm-i-%s}{%s}', k[1], k[2]) end
+		end
+	end
+	if #parts == 0 then return end
 	local below = ext[4] + ((state.opts.dimensions and 1.4) or 0.6)
 	local width = math.max(ext[3] - ext[1], 14)
 	w(string.format('\\node[bm legend, anchor=north west, text width=%s\\bmunit] at (%s,%s) {%s};', num(width), num(ext[1]), num(-below),

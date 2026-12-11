@@ -419,6 +419,10 @@ return {
 			T.ok(has(s, needle), 'missing ' .. needle)
 		end
 		T.ok(not has(picture(L, { fluids = false }), 'bm pipe core'), 'fluids=false')
+		T.ok(has(s, '\\BeltmapLegendInserter{bm-i-fast}{fast inserter}'), 'the kinds of inserter in the legend')
+		T.ok(not has(picture(L, { inserters = 'arrow' }), 'BeltmapLegendInserter'), 'not with arrows, which show no kind')
+		T.ok(not has(picture(L, { theme = 'print' }), 'BeltmapLegendInserter'), 'nor in print, which draws arrows')
+		T.ok(has(picture(L, { theme = 'print', inserters = 'plate' }), 'BeltmapLegendInserter'))
 		T.ok(has(bm.describe(bm.prepare(L, {})), '1 machine, 1 inserter, 4 pipes, 2 pipes to ground, 1 pump'), bm.describe(bm.prepare(L, {})))
 		-- turned, a pump faces another way, and a plain pipe faces no way
 		local R = bm.rotate(L, 1)
