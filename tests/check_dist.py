@@ -22,6 +22,21 @@ EXPECTED = {'README.md', 'CHANGELOG.md', 'beltmap.sty', 'tikzlibrarybeltmap.code
 	'beltmap_export.py', 'beltmap-doc.tex', 'beltmap-doc.pdf'}
 
 path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'build', 'beltmap.zip')
+
+
+def has_role(blob, role):
+	"""Whether a structure element has this standard role, by its own name or through the PDF 2.0
+	role maps.  LaTeX before 2026-11 tags a title as Title; later ones tag it title-text, which
+	the role map sends to Title.  The map lists tags the document never uses, so an entry in it
+	is not enough: an element has to carry the tag."""
+	mapped = re.findall(rb'/([\w-]+)\s*\[\s*/([\w-]+)\s+\d+\s+0\s+R\s*\]', blob)
+	names, size = {role}, 0
+	while len(names) != size:
+		size = len(names)
+		names.update(tag for tag, target in mapped if target in names)
+	return any(tag in names for tag in re.findall(rb'/S\s*/([\w-]+)', blob))
+
+
 problems = []
 z = zipfile.ZipFile(path)
 names = [n for n in z.namelist() if not n.endswith('/')]
@@ -77,7 +92,7 @@ if pdf:
 	if pages < 10:
 		problems.append(f'beltmap-doc.pdf: only {pages} pages')
 	# the tagging the LaTeX team asked for: a Title element, and table header cells
-	if not re.search(rb'/S\s*/Title\b', blob):
+	if not has_role(blob, b'Title'):
 		problems.append('beltmap-doc.pdf: the title is not tagged as Title')
 	if not re.search(rb'/S\s*/TH\b', blob):
 		problems.append('beltmap-doc.pdf: no table declares a header row')
